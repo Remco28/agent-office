@@ -68,6 +68,10 @@ These come first because they matter most.
   whole screen, and never commit a screenshot of the desktop.
 - Leave nothing running, and leave nothing behind that the human did not
   agree to.
+- Agent Office is used only on Linux. Agents on Windows do not use it,
+  either directly or through WSL, because its memory is per machine and
+  does not sync. They report back to you, and you record the results in
+  your project's office.
 
 ## Improving this skill
 

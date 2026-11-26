@@ -105,9 +105,11 @@ Put these in every brief.
   commit a screenshot, and never save one outside the scratch folder.
 - Close everything you started: the app, its child processes, and any test
   helpers. Report anything you could not close.
-- Agent Office may not be installed on Windows. If `office` is not found,
-  skip the check-in and put everything in your final report. The agent on
-  Linux records it in the office.
+- Agents on Windows do not use Agent Office, either directly or through
+  WSL. Skip the check-in, even where the project's AGENTS.md asks for one,
+  and write no memories or work notes. Put everything in your final report.
+  The agent on Linux that handed over the work records the results in its
+  own project's office.
 
 ## Driving the desktop
 
@@ -115,7 +117,8 @@ With T3 Code's desktop app running on Windows, the agents it starts run in
 the human's desktop session, and their windows appear on screen. This was
 seen on 2026-11-26. T3 Code can also run as a background task with no
 window, and that case has not been checked. Check once per computer before
-any GUI test, and record the answer as an office memory:
+any GUI test, in two steps. The agent on Linux records the answer as an
+office memory.
 
 1. Compare the agent's session with the desktop's:
    `[Diagnostics.Process]::GetCurrentProcess().SessionId` against
