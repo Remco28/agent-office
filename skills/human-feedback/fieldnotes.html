@@ -45,6 +45,13 @@
     .shot input { margin-top:8px; }
     .shot button { margin-top:8px; }
     .small { font-size:.9rem; }
+    .agent-shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin:.8rem 0; }
+    .agent-shot { margin:0; border:1px solid var(--line); border-radius:8px; padding:8px; background:#faf8f2; }
+    .agent-shot a { display:block; }
+    .agent-shot img { display:block; width:100%; max-height:340px; object-fit:contain; background:#eee; border-radius:4px; }
+    .agent-shot figcaption { margin:.5rem 0 .2rem; }
+    .agent-shot .checks { margin:.3rem 0; }
+    .missing { padding:24px 10px; text-align:center; color:var(--amber); background:#fff6df; border-radius:4px; }
     footer { text-align:center; color:var(--muted); font-size:.85rem; margin-top:30px; }
     @media(max-width:600px) { main { margin-top:20px; } section,fieldset { padding:14px; } }
   </style>
@@ -65,6 +72,7 @@
     <section>
       <h2>Start here</h2>
       <p>Try any checks that interest you. Skip anything you do not want to try. You do not need special terms: tell us what you expected and what happened, or simply describe what felt confusing or off.</p>
+      <p>Pictures show what the change should look like. If you are short on time, judging the pictures alone is useful: mark each one and say what looks wrong. Click a picture to see it full size.</p>
       <label class="field" for="tester">Your name or initials (optional)</label>
       <input id="tester" name="tester" type="text" autocomplete="name">
       <label class="field" for="browser">Browser / device (optional)</label>
@@ -98,7 +106,7 @@
     </section>
 
     <section>
-      <h2>Screenshots</h2>
+      <h2>Your screenshots</h2>
       <p>Copy an image (annotated screenshots are welcome), click this area, and press <kbd>Ctrl</kbd>+<kbd>V</kbd>. You can also choose image files. A preview appears below; screenshots are included in the ZIP.</p>
       <label class="field" for="screenshot-files">Attach image files</label>
       <input id="screenshot-files" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple>
@@ -125,8 +133,10 @@ const CONFIG = {
   testUrl: "",
   testedCommit: "",
   intro: "Thank you for trying this version. Follow any checks that sound useful, and tell us what you expected and what happened.",
+  // shots: the agent's own screenshots, saved in shots/ beside this page. Caption each with what to look at.
   scenarios: [
-    { id: "first-look", title: "First look", why: "Open the project and take a moment to look around.", try: "What do you think this screen is for? Is anything hard to find or surprising?" },
+    { id: "first-look", title: "First look", why: "Open the project and take a moment to look around.", try: "What do you think this screen is for? Is anything hard to find or surprising?",
+      shots: [ { src: "shots/01-first-look.png", caption: "The opening screen. The new toolbar is at the top right." } ] },
     { id: "main-action", title: "Try the main action", why: "Use the main feature the way you normally would.", try: "What were you trying to do? What did you expect? What happened?" }
   ],
   vocabulary: [
@@ -167,6 +177,28 @@ for (const [index, scenario] of CONFIG.scenarios.entries()) {
   box.append(node("h3", {}, `${index + 1}. ${scenario.title}`));
   box.append(node("p", { class: "muted" }, scenario.why));
   box.append(node("p", {}, scenario.try));
+  if (scenario.shots?.length) {
+    const gallery = node("div", { class: "agent-shots" });
+    for (const [shotIndex, shot] of scenario.shots.entries()) {
+      const key = `${scenario.id}-shot-${shotIndex + 1}`;
+      const figure = node("figure", { class: "agent-shot" });
+      const link = node("a", { href: shot.src, target: "_blank", rel: "noreferrer" });
+      const img = node("img", { src: shot.src, alt: shot.caption || shot.src, loading: "lazy" });
+      img.addEventListener("error", () => link.replaceWith(node("div", { class: "missing" }, `Picture not found: ${shot.src}`)));
+      link.append(img);
+      figure.append(link, node("figcaption", {}, shot.caption || ""));
+      const verdicts = node("div", { class: "checks", role: "radiogroup", "aria-label": `Your verdict on ${shot.src}` });
+      for (const verdict of ["Looks right", "Looks wrong", "Not sure"]) {
+        const wrap = node("label", { class: "check" });
+        wrap.append(node("input", { type: "radio", name: key, value: verdict }), document.createTextNode(verdict));
+        verdicts.append(wrap);
+      }
+      const note = node("input", { type: "text", name: `${key}-note`, placeholder: "What looks off, or what did you see instead? (optional)", "aria-label": `Note on ${shot.src}` });
+      figure.append(verdicts, note);
+      gallery.append(figure);
+    }
+    box.append(gallery);
+  }
   const checks = node("div", { class: "checks" });
   for (const [name, label] of [["tried", "I tried this"], ["issue", "I noticed something to report"]]) {
     const wrap = node("label", { class: "check" });
@@ -275,9 +307,16 @@ function makeFeedback(answers) {
   for (const scenario of CONFIG.scenarios) {
     const tried = answers[`${scenario.id}-tried`] === "on" ? "tried" : "not marked tried";
     const issue = answers[`${scenario.id}-issue`] === "on" ? "; something to report" : "";
-    lines.push(`### ${scenario.title} (${tried}${issue})`, scenario.try, "", answers[`${scenario.id}-notes`] || "No additional notes.", "");
+    lines.push(`### ${scenario.title} (${tried}${issue})`, scenario.try, "");
+    for (const [shotIndex, shot] of (scenario.shots ?? []).entries()) {
+      const key = `${scenario.id}-shot-${shotIndex + 1}`;
+      const note = answers[`${key}-note`];
+      lines.push(`- Picture ${shot.src} (${shot.caption || "no caption"}): ${answers[key] || "not judged"}${note ? `. Note: ${note}` : ""}`);
+    }
+    if (scenario.shots?.length) lines.push("");
+    lines.push(answers[`${scenario.id}-notes`] || "No additional notes.", "");
   }
-  lines.push("## Overall impression", "", `Overall: ${answers.overall || "not provided"}`, "", "### Worked well", answers.biggestWin || "No answer.", "", "### Improve first", answers.biggestFriction || "No answer.", "", "### Other notes", answers.otherNotes || "No answer.", "", "## Screenshots", "");
+  lines.push("## Overall impression", "", `Overall: ${answers.overall || "not provided"}`, "", "### Worked well", answers.biggestWin || "No answer.", "", "### Improve first", answers.biggestFriction || "No answer.", "", "### Other notes", answers.otherNotes || "No answer.", "", "## Tester's screenshots", "");
   if (imageFiles.length) for (const image of imageFiles) lines.push(`- screenshots/${image.name}${image.note ? ` — ${image.note}` : ""}`);
   else lines.push("No screenshots attached.");
   lines.push("", "Vocabulary shown to the tester:", ...CONFIG.vocabulary.map(item => `- ${item.term}: ${item.meaning}`));
