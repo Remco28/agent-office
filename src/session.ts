@@ -310,7 +310,7 @@ export function authorWarnings(scope: Scope): AuthorWarning[] {
   return [
     {
       level: "warn",
-      text: "no --by declared, so what you write is unsigned. Pass --by <agent> or export OFFICE_AUTHOR.",
+      text: "no --by declared, so what you write is unsigned. Pass --by <agent> on each call (or set OFFICE_AUTHOR in a persistent shell).",
     },
   ];
 }
@@ -567,7 +567,7 @@ export async function briefing(
     identity_note:
       opts.minted && scope.author
         ? `you are ${scope.author} for this run — pass --by ${scope.author} on every call ` +
-          `(or export OFFICE_AUTHOR=${scope.author}); begin with that name again to resume`
+          `(or export OFFICE_AUTHOR=${scope.author} if your shell keeps env vars between commands); begin with that name again to resume`
         : null,
     author_warnings: authorWarnings(scope),
     readonly: readOnly,

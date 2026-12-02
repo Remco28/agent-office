@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDb } from "../src/db";
 import { fakeEmbedder } from "../src/embed";
-import { forget, listMemories, remember, search } from "../src/memory";
+import { forget, forgetMemoryInScope, listMemories, remember, search } from "../src/memory";
 
 function tempDb() {
   const dir = mkdtempSync(join(tmpdir(), "agent-office-"));
@@ -65,5 +65,26 @@ describe("memory", () => {
     await expect(remember(db, fakeEmbedder(), { content: "   " })).rejects.toThrow(
       "empty memory",
     );
+  });
+
+  test("forgetMemoryInScope enforces project scope, allows global, and lets unscoped callers clean legacy rows", async () => {
+    const db = tempDb();
+    dbs.push(db);
+    const embedder = fakeEmbedder();
+    const alpha = await remember(db, embedder, { content: "alpha fact", project: "/p/alpha" });
+    const legacy = await remember(db, embedder, { content: "legacy null project" });
+    const global = await remember(db, embedder, { content: "global fact", scope: "global", project: "/p/alpha" });
+
+    expect(forgetMemoryInScope(db, alpha.id, "/p/beta").status).toBe("out_of_scope");
+    expect(forgetMemoryInScope(db, alpha.id, null).status).toBe("out_of_scope");
+    expect(forgetMemoryInScope(db, alpha.id, "/p/alpha").status).toBe("deleted");
+
+    // Legacy null-project memory is refused inside a project and forgettable unscoped.
+    expect(forgetMemoryInScope(db, legacy.id, "/p/alpha").status).toBe("out_of_scope");
+    expect(forgetMemoryInScope(db, legacy.id, null).status).toBe("deleted");
+
+    // Global memory is forgettable from any project or unscoped.
+    expect(forgetMemoryInScope(db, global.id, "/p/beta").status).toBe("deleted");
+    expect(forgetMemoryInScope(db, 999999, "/p/alpha").status).toBe("missing");
   });
 });

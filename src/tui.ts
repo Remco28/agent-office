@@ -143,7 +143,7 @@ function frame(snap: DeskSnapshot, notice: string, now = new Date()): string {
     for (const w of snap.warnings) {
       lines.push(`  ${warnColor(w.level, w.text)}`);
     }
-    if (snap.warnings.some((w) => w.level === "alert")) {
+    if (snap.daemon.up && (snap.embedder === "stuck" || snap.embedder === "down")) {
       lines.push(`  ${DIM}office logs — the daemon's own side of it${RESET}`);
     }
   } else {

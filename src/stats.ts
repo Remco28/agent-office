@@ -206,19 +206,12 @@ export function collectStoreStats(path = dbPath(), now = new Date()): StoreStats
   return { ...files, ...queried };
 }
 
-export function warningsFor(input: {
+function daemonAndEmbedderWarnings(input: {
   daemonUp: boolean;
   embedder: DeskSnapshot["embedder"];
-  store: StoreStats;
-  /**
-   * The sidecar's own complaint, when it has one, quoted verbatim. On a new
-   * machine it is usually the whole answer ("No module named torch"), and a
-   * generic "embedder is down" would throw exactly that away.
-   */
   embedderError?: string | null;
 }): Warning[] {
   const out: Warning[] = [];
-  const { store } = input;
   const why = input.embedderError ?? "MiniLM may be missing or the sidecar died";
   if (!input.daemonUp) {
     out.push({ level: "warn", text: "memory daemon is down — agents cannot remember or search" });
@@ -237,6 +230,59 @@ export function warningsFor(input: {
   } else if (input.embedder === "down" && input.daemonUp) {
     out.push({ level: "alert", text: `embedder is down while the daemon is up — ${why}` });
   }
+  return out;
+}
+
+function missingEmbeddingWarnings(input: {
+  embedder: DeskSnapshot["embedder"];
+  store: Pick<StoreStats, "memories" | "missingEmbeddings">;
+}): Warning[] {
+  const { store } = input;
+  if (
+    store.memories != null &&
+    store.missingEmbeddings != null &&
+    store.memories >= 10 &&
+    store.missingEmbeddings / store.memories >= 0.5 &&
+    input.embedder !== "loading"
+  ) {
+    return [
+      {
+        level: "warn",
+        text: `${store.missingEmbeddings}/${store.memories} memories have no embedding`,
+      },
+    ];
+  }
+  return [];
+}
+
+/**
+ * Warnings that affect an agent's own session — daemon or embedder health, and
+ * whether meaning search is missing most vectors. Used by `begin` and `peek`
+ * so a project's briefing does not carry machine-wide store warnings from
+ * other projects.
+ */
+export function serviceWarnings(input: {
+  daemonUp: boolean;
+  embedder: DeskSnapshot["embedder"];
+  embedderError?: string | null;
+  store: Pick<StoreStats, "memories" | "missingEmbeddings">;
+}): Warning[] {
+  return [...daemonAndEmbedderWarnings(input), ...missingEmbeddingWarnings(input)];
+}
+
+export function warningsFor(input: {
+  daemonUp: boolean;
+  embedder: DeskSnapshot["embedder"];
+  store: StoreStats;
+  /**
+   * The sidecar's own complaint, when it has one, quoted verbatim. On a new
+   * machine it is usually the whole answer ("No module named torch"), and a
+   * generic "embedder is down" would throw exactly that away.
+   */
+  embedderError?: string | null;
+}): Warning[] {
+  const out: Warning[] = daemonAndEmbedderWarnings(input);
+  const { store } = input;
 
   if (store.totalBytes >= ALERT_BYTES) {
     out.push({
@@ -303,18 +349,7 @@ export function warningsFor(input: {
     });
   }
 
-  if (
-    store.memories != null &&
-    store.missingEmbeddings != null &&
-    store.memories >= 10 &&
-    store.missingEmbeddings / store.memories >= 0.5 &&
-    input.embedder !== "loading"
-  ) {
-    out.push({
-      level: "warn",
-      text: `${store.missingEmbeddings}/${store.memories} memories have no embedding`,
-    });
-  }
+  out.push(...missingEmbeddingWarnings(input));
 
   return out;
 }
@@ -330,8 +365,11 @@ export function decideFix(snap: DeskSnapshot): {
   if (snap.store.walBytes >= WARN_WAL) {
     return { action: "checkpoint", reason: "WAL is oversized" };
   }
+  // Store alerts (open work, DB size, memory count, write rate) cannot be
+  // fixed by restarting the daemon, so say so instead of restarting or
+  // contradicting the alert with "nothing looks broken".
   if (snap.warnings.some((w) => w.level === "alert")) {
-    return { action: "restart", reason: "an alert is showing" };
+    return { action: "none", reason: "no automatic fix for this alert — see Look at" };
   }
   return { action: "none", reason: "nothing looks broken" };
 }

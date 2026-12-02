@@ -7,13 +7,16 @@ import { fakeEmbedder } from "../src/embed";
 import { remember } from "../src/memory";
 import {
   ALERT_COUNT,
+  ALERT_OPEN_WORK,
   WARN_BYTES,
   WARN_HOUR,
+  WARN_OPEN_WORK,
   WARN_WAL,
   collectStoreStats,
   decideFix,
   embedderState,
   formatBytes,
+  serviceWarnings,
   warningsFor,
   type DeskSnapshot,
 } from "../src/stats";
@@ -128,6 +131,37 @@ describe("stats", () => {
         .action,
     ).toBe("checkpoint");
     expect(decideFix(emptyDesk()).action).toBe("none");
+
+    // Store-only alerts (open work, memory count) cannot be fixed by restarting the daemon.
+    for (const store of [
+      { ...emptyDesk().store, workOpen: ALERT_OPEN_WORK },
+      { ...emptyDesk().store, memories: ALERT_COUNT },
+    ]) {
+      const desk = emptyDesk({
+        store,
+        warnings: warningsFor({ daemonUp: true, embedder: "ready", store }),
+      });
+      const fix = decideFix(desk);
+      expect(fix.action).toBe("none");
+      expect(fix.reason).toContain("no automatic fix");
+    }
+  });
+
+  test("serviceWarnings keeps embedder and missing-embedding warnings without store-wide counts", () => {
+    const store = {
+      ...emptyDesk().store,
+      workOpen: WARN_OPEN_WORK,
+      totalBytes: WARN_BYTES,
+      memories: 20,
+      missingEmbeddings: 15,
+    };
+    const svc = serviceWarnings({ daemonUp: true, embedder: "ready", store });
+    expect(svc.map((w) => w.text)).toEqual(["15/20 memories have no embedding"]);
+
+    // Desk warnings keep their existing order: store warnings before missing-embedding warning.
+    const desk = warningsFor({ daemonUp: true, embedder: "ready", store });
+    expect(desk.at(-1)?.text).toBe("15/20 memories have no embedding");
+    expect(desk.some((w) => w.text.includes("pieces of work are open"))).toBe(true);
   });
 
   test("collectStoreStats reads a real db", async () => {

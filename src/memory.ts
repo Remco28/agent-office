@@ -145,6 +145,13 @@ export async function remember(
   return publicMemory(row);
 }
 
+export function getMemory(db: Database, id: number): Memory | null {
+  const row = db
+    .query(`SELECT ${COLUMNS} FROM memories WHERE id = ?`)
+    .get(id) as MemoryRow | null;
+  return row ? publicMemory(row) : null;
+}
+
 export function forget(db: Database, id: number): boolean {
   return forgetMemory(db, id) !== null;
 }
@@ -160,6 +167,34 @@ export function forgetMemory(db: Database, id: number): Memory | null {
     .query(`DELETE FROM memories WHERE id = ? RETURNING ${COLUMNS}`)
     .get(id) as MemoryRow | null;
   return row ? publicMemory(row) : null;
+}
+
+export type ScopedForgetResult =
+  | { status: "deleted"; memory: Memory }
+  | { status: "missing" }
+  | { status: "out_of_scope"; memory: Memory };
+
+/**
+ * Delete a memory only when it is in the caller's scope, in one transaction.
+ * Global memories belong to every scope and stay forgettable from anywhere, as
+ * `globalMemoryNote` instructs. Legacy project memories with `project IS NULL`
+ * are unreachable by scoped reads and stay forgettable only by an unscoped
+ * caller (`project === null`) cleaning up records found through `office list`.
+ */
+export function forgetMemoryInScope(
+  db: Database,
+  id: number,
+  project: string | null,
+): ScopedForgetResult {
+  return db.transaction((): ScopedForgetResult => {
+    const existing = getMemory(db, id);
+    if (!existing) return { status: "missing" };
+    if (existing.scope !== SCOPE_GLOBAL && existing.project !== project) {
+      return { status: "out_of_scope", memory: existing };
+    }
+    const deleted = forgetMemory(db, id);
+    return deleted ? { status: "deleted", memory: deleted } : { status: "missing" };
+  })();
 }
 
 /** What `forget` answers with, so a correction keeps its reason. */
@@ -240,6 +275,13 @@ export function globalMemoryNote(db: Database, id: number): string {
 
 export function countMemories(db: Database): number {
   const row = db.query("SELECT COUNT(*) AS n FROM memories").get() as { n: number };
+  return row.n;
+}
+
+export function countMissingEmbeddings(db: Database): number {
+  const row = db
+    .query("SELECT COUNT(*) AS n FROM memories WHERE embedding IS NULL")
+    .get() as { n: number };
   return row.n;
 }
 

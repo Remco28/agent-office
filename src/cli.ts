@@ -208,7 +208,8 @@ Flags: --project/-p <path>  --by/-a <agent>  --tag/-t <tag>  --global  --limit/-
 The project is this command's --project (or OFFICE_PROJECT), else the
 repository you run it in, else none: nothing is taken from what the office
 remembers. --by signs your work with the numbered name begin gave you; without
-it your writes are unsigned. Export OFFICE_AUTHOR instead of repeating the flag.
+it your writes are unsigned. Pass --by on each command (export OFFICE_AUTHOR
+only carries over in a persistent shell).
 Work written with no project is filed unclaimed and named as such; a memory
 with no project is refused (add --global if it applies to every project).
 JSON is the default for agent commands. Pass --text for a short listing.
@@ -414,10 +415,6 @@ function printBriefing(data: BriefingView): void {
 }
 
 /**
- * A session that declined to name itself is told so, on stderr, every time.
- * The office answers when asked; this is the one thing it volunteers.
- */
-/**
  * Said on stderr by every command whose project came from the folder while the
  * session's own record named another. One agent works in one repository; this
  * is how an agent that wandered finds out at the moment it writes.
@@ -425,6 +422,13 @@ function printBriefing(data: BriefingView): void {
 function printScopeNote(data: unknown): void {
   const note = (data as { scope_note?: string | null } | null)?.scope_note;
   if (note) process.stderr.write(`warn: ${note}\n`);
+}
+
+function warnIfUnsigned(author: string | null): void {
+  if (author?.trim()) return;
+  process.stderr.write(
+    "warn: unsigned write — pass --by <name> on each command (or set OFFICE_AUTHOR in a persistent shell)\n",
+  );
 }
 
 function printAuthorWarnings(warnings: BriefingView["author_warnings"]): void {
@@ -559,6 +563,7 @@ export async function main(argv = process.argv): Promise<number> {
     if (!content) {
       throw new Error("usage: office remember [--tag t] [--project p] <text>");
     }
+    const author = declaredAuthor(opts);
     const data = (await api("/remember", {
       method: "POST",
       body: {
@@ -566,12 +571,13 @@ export async function main(argv = process.argv): Promise<number> {
         tags: opts.tags,
         project: declaredProject(opts),
         cwd_project: detectCwdProject(),
-        author: declaredAuthor(opts),
+        author,
         scope: opts.scope ?? null,
       },
     })) as { note?: string | null };
     printJson(data);
     if (data.note) process.stderr.write(`note: ${data.note}\n`);
+    warnIfUnsigned(author);
     printScopeNote(data);
     return 0;
   }
@@ -619,13 +625,23 @@ export async function main(argv = process.argv): Promise<number> {
   if (cmd === "forget") {
     const id = Number(opts.rest[0]);
     if (!Number.isInteger(id) || id <= 0) throw new Error("usage: office forget <id>");
-    const data = (await api("/forget", { method: "POST", body: { id } })) as {
+    // Forget deletes a row rather than storing a signature, so no unsigned-write warning.
+    const data = (await api("/forget", {
+      method: "POST",
+      body: {
+        id,
+        project: declaredProject(opts),
+        cwd_project: detectCwdProject(),
+        author: declaredAuthor(opts),
+      },
+    })) as {
       ok: boolean;
       id: number;
       note?: string | null;
     };
     printJson(data);
     if (data.note) process.stderr.write(`note: ${data.note}\n`);
+    printScopeNote(data);
     if (!data.ok) {
       process.stderr.write(`no memory #${id}\n`);
       return 1;
@@ -691,17 +707,19 @@ export async function main(argv = process.argv): Promise<number> {
     if (sub === "open") {
       const title = opts.rest.slice(1).join(" ").trim();
       if (!title) throw new Error("usage: office work open <title>");
+      const author = declaredAuthor(opts);
       const data = (await api("/work/open", {
         method: "POST",
         body: {
           title,
           project: declaredProject(opts),
           cwd_project: detectCwdProject(),
-          author: declaredAuthor(opts),
+          author,
         },
       })) as { unclaimed?: boolean; note?: string | null };
       printJson(data);
       if (data.unclaimed && data.note) process.stderr.write(`warn: ${data.note}\n`);
+      warnIfUnsigned(author);
       printScopeNote(data);
       return 0;
     }
@@ -712,12 +730,20 @@ export async function main(argv = process.argv): Promise<number> {
       }
       const text = opts.rest.slice(2).join(" ").trim();
       if (sub === "note" && !text) throw new Error("usage: office work note <id> <text>");
-      printJson(
-        await api(`/work/${sub}`, {
-          method: "POST",
-          body: { id, text, author: declaredAuthor(opts) },
-        }),
-      );
+      const author = declaredAuthor(opts);
+      const data = await api(`/work/${sub}`, {
+        method: "POST",
+        body: {
+          id,
+          text,
+          project: declaredProject(opts),
+          cwd_project: detectCwdProject(),
+          author,
+        },
+      });
+      printJson(data);
+      warnIfUnsigned(author);
+      printScopeNote(data);
       return 0;
     }
     throw new Error(`unknown work command: ${sub}\n${help()}`);
@@ -746,16 +772,18 @@ export async function main(argv = process.argv): Promise<number> {
     if (sub === "open") {
       const title = opts.rest.slice(1).join(" ").trim();
       if (!title) throw new Error("usage: office issue open <title>");
+      const author = declaredAuthor(opts);
       const data = await api("/issues/open", {
         method: "POST",
         body: {
           title,
           project: declaredProject(opts),
           cwd_project: detectCwdProject(),
-          author: declaredAuthor(opts),
+          author,
         },
       });
       printJson(data);
+      warnIfUnsigned(author);
       printScopeNote(data);
       return 0;
     }
@@ -765,12 +793,14 @@ export async function main(argv = process.argv): Promise<number> {
       if (!Number.isInteger(id) || id <= 0) throw new Error(`usage: office issue ${sub} <id> ${label}`);
       const text = opts.rest.slice(2).join(" ").trim();
       if (!text) throw new Error(`usage: office issue ${sub} <id> ${label}`);
+      const author = declaredAuthor(opts);
       printJson(
         await api(`/issues/${sub}`, {
           method: "POST",
-          body: { id, text, author: declaredAuthor(opts) },
+          body: { id, text, author },
         }),
       );
+      warnIfUnsigned(author);
       return 0;
     }
     throw new Error(`unknown issue command: ${sub}\n${help()}`);

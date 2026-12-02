@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 import sys
 from math import sqrt
@@ -11,7 +12,8 @@ MODEL_NAME = sys.argv[1] if len(sys.argv) > 1 else "all-MiniLM-L6-v2"
 
 
 def log(msg: str) -> None:
-    print(msg, file=sys.stderr, flush=True)
+    ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    print(f"{ts} {msg}", file=sys.stderr, flush=True)
 
 
 def normalize(values: list[float]) -> list[float] | None:
@@ -43,7 +45,10 @@ def main() -> int:
         ready({"ok": False, "error": str(exc)})
         return 1
 
-    dim = int(getattr(model, "get_sentence_embedding_dimension", lambda: 384)())
+    get_dim = getattr(model, "get_embedding_dimension", None) or getattr(
+        model, "get_sentence_embedding_dimension", None
+    )
+    dim = int((get_dim() if callable(get_dim) else None) or 384)
     ready({"ok": True, "model": MODEL_NAME, "dim": dim})
 
     for raw in sys.stdin:

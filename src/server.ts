@@ -5,8 +5,9 @@ import { startSidecar, type Embedder } from "./embed";
 import {
   backfillEmbeddings,
   countMemories,
+  countMissingEmbeddings,
   FORGOTTEN_NOTE,
-  forgetMemory,
+  forgetMemoryInScope,
   globalMemoryNote,
   listMemories,
   listMemoriesInScope,
@@ -38,7 +39,7 @@ import {
   projectsDir,
   withProjectMemo,
 } from "./scope";
-import { fileStats, embedderState, queryStore, warningsFor, type Warning } from "./stats";
+import { fileStats, embedderState, queryStore, serviceWarnings, type Warning } from "./stats";
 import { dbPath, detectPython, logPath, MODEL_NAME, port, skillsDir } from "./paths";
 
 export type Office = {
@@ -80,6 +81,20 @@ async function readBody(req: Request): Promise<Record<string, unknown>> {
 
 function str(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value : null;
+}
+
+function scopeMismatchError(
+  kind: "work" | "memory",
+  id: number,
+  owner: string | null,
+  caller: string | null,
+): string {
+  const ownerLabel = owner ?? (kind === "work" ? "unclaimed" : "no project");
+  const callerLabel = caller ?? "no project";
+  return (
+    `${kind} #${id} belongs to ${ownerLabel}, not ${callerLabel}. ` +
+    "One agent works in one repository; leave it for an agent there, or tell the human"
+  );
 }
 
 export function serve(opts?: { embedder?: Embedder; port?: number }): Office {
@@ -127,11 +142,14 @@ export function serve(opts?: { embedder?: Embedder; port?: number }): Office {
       ready: embedder.ready,
       startedAt,
     });
-    return warningsFor({
+    return serviceWarnings({
       daemonUp: true,
       embedder: state,
       embedderError: embedder.lastError,
-      store: { ...fileStats(dbPath()), ...queryStore(db) },
+      store: {
+        memories: countMemories(db),
+        missingEmbeddings: countMissingEmbeddings(db),
+      },
     });
   };
 
@@ -333,8 +351,25 @@ export function serve(opts?: { embedder?: Embedder; port?: number }): Office {
       const body = await readBody(req);
       const id = Number(body.id);
       if (!Number.isInteger(id) || id <= 0) return json({ error: "id required" }, 400);
-      const forgotten = forgetMemory(db, id);
-      return json({ ok: forgotten !== null, id, forgotten, note: forgotten ? FORGOTTEN_NOTE : null });
+      const scope = resolveScope(db, {
+        project: str(body.project),
+        author: str(body.author),
+        cwdProject: str(body.cwd_project),
+      });
+      const res = forgetMemoryInScope(db, id, scope.project);
+      if (res.status === "out_of_scope") {
+        return json({ error: scopeMismatchError("memory", id, res.memory.project, scope.project) }, 400);
+      }
+      if (res.status === "missing") {
+        return json({ ok: false, id, forgotten: null, note: null });
+      }
+      return json({
+        ok: true,
+        id,
+        forgotten: res.memory,
+        note: FORGOTTEN_NOTE,
+        scope_note: scope.scope_note,
+      });
     }
 
     if (req.method === "GET" && path === "/tools") {
@@ -425,11 +460,24 @@ export function serve(opts?: { embedder?: Embedder; port?: number }): Office {
     if (req.method === "POST" && path === "/work/note") {
       const body = await readBody(req);
       try {
-        const item = noteWork(db, Number(body.id), {
-          text: String(body.text ?? ""),
-          author: normalizeAuthor(str(body.author)),
+        const text = String(body.text ?? "").trim();
+        if (!text) return fail(new Error("note needs text"));
+        const id = Number(body.id);
+        const scope = resolveScope(db, {
+          project: str(body.project),
+          author: str(body.author),
+          cwdProject: str(body.cwd_project),
         });
-        return json({ ok: true, work: item });
+        const existing = getWork(db, id);
+        if (!existing) return fail(new Error(`no work #${id}`));
+        if (existing.project !== scope.project) {
+          return json({ error: scopeMismatchError("work", id, existing.project, scope.project) }, 400);
+        }
+        const item = noteWork(db, id, {
+          text,
+          author: scope.author,
+        });
+        return json({ ok: true, work: item, scope_note: scope.scope_note });
       } catch (err) {
         return fail(err);
       }
@@ -438,11 +486,22 @@ export function serve(opts?: { embedder?: Embedder; port?: number }): Office {
     if (req.method === "POST" && path === "/work/close") {
       const body = await readBody(req);
       try {
-        const item = closeWork(db, Number(body.id), {
-          text: str(body.text) ?? undefined,
-          author: normalizeAuthor(str(body.author)),
+        const id = Number(body.id);
+        const scope = resolveScope(db, {
+          project: str(body.project),
+          author: str(body.author),
+          cwdProject: str(body.cwd_project),
         });
-        return json({ ok: true, work: item });
+        const existing = getWork(db, id);
+        if (!existing) return fail(new Error(`no work #${id}`));
+        if (existing.project !== scope.project) {
+          return json({ error: scopeMismatchError("work", id, existing.project, scope.project) }, 400);
+        }
+        const item = closeWork(db, id, {
+          text: str(body.text) ?? undefined,
+          author: scope.author,
+        });
+        return json({ ok: true, work: item, scope_note: scope.scope_note });
       } catch (err) {
         return fail(err);
       }
@@ -450,7 +509,13 @@ export function serve(opts?: { embedder?: Embedder; port?: number }): Office {
 
     if (req.method === "POST" && path === "/work/get") {
       const body = await readBody(req);
-      return json({ work: getWork(db, Number(body.id)) });
+      const scope = resolveScope(db, {
+        project: str(body.project),
+        author: str(body.author),
+        cwdProject: str(body.cwd_project),
+      });
+      const item = getWork(db, Number(body.id));
+      return json({ work: item && item.project === scope.project ? item : null });
     }
 
     if (req.method === "GET" && path === "/issues") {
@@ -511,7 +576,7 @@ export function serve(opts?: { embedder?: Embedder; port?: number }): Office {
     return json({ error: "not found" }, 404);
   }
 
-  console.error(`office listening on 127.0.0.1:${server.port}`);
+  console.error(`${startedAt} office listening on 127.0.0.1:${server.port} (pid ${process.pid})`);
 
   return {
     port: server.port!,

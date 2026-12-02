@@ -102,7 +102,7 @@ export function startSidecar(): Embedder {
         if (typeof msg.dim === "number" && msg.dim > 0) dim = msg.dim;
       } else {
         lastError = String(msg.error ?? "failed to start");
-        console.error(`office embedder: ${lastError}`);
+        console.error(`${new Date().toISOString()} office embedder: ${lastError}`);
       }
       return;
     }

@@ -84,7 +84,7 @@ describe("CLI and daemon integration", () => {
 
   test("forget hands back the memory it deleted, so a correction can quote it", async () => {
     const wrong = await cli(["remember", "the server ends the session", "--project", "/p/alpha", "--by", "test-1111"]);
-    const gone = await cli(["forget", String(wrong.memory.id), "--by", "test-2222"]);
+    const gone = await cli(["forget", String(wrong.memory.id), "--project", "/p/alpha", "--by", "test-2222"]);
     expect(gone.ok).toBe(true);
     expect(gone.forgotten.content).toBe("the server ends the session");
     expect(gone.forgotten.author).toBe("test-1111");
@@ -242,5 +242,115 @@ describe("CLI and daemon integration", () => {
     expect((await cli(["context", "--by", "test-1111"])).skill_hits).toEqual([]);
     const health = await (await fetch(`http://127.0.0.1:${office.port}/health`)).json();
     expect(health.memories).toBe(2); // Skill discovery never persists memory rows.
+  });
+
+  test("work note, close, get and memory forget enforce project scope", async () => {
+    const repoA = gitRepo("repo-a");
+    const repoB = gitRepo("repo-b");
+    // Create a commit in repo-a so we can test a linked worktree sharing its scope.
+    writeFileSync(join(repoA, "README"), "a\n");
+    Bun.spawnSync(["git", "-c", "user.email=t@e", "-c", "user.name=T", "add", "README"], { cwd: repoA });
+    Bun.spawnSync(["git", "-c", "user.email=t@e", "-c", "user.name=T", "commit", "-qm", "init"], { cwd: repoA });
+    const wtA = join(dir, "repo-a-wt");
+    Bun.spawnSync(["git", "worktree", "add", "-q", "-b", "wt", wtA], { cwd: repoA });
+
+    const opened = await cli(["work", "open", "a-only work", "--by", "test-1111"], {}, repoA);
+    const workId = String(opened.work.id);
+
+    // Cross-project note and close are refused and leave the item untouched.
+    await expect(cli(["work", "note", workId, "wrong repo note", "--by", "test-2222"], {}, repoB))
+      .rejects.toThrow(new RegExp(`belongs to ${repoA}, not ${repoB}`));
+    await expect(cli(["work", "close", workId, "wrong repo close", "--by", "test-2222"], {}, repoB))
+      .rejects.toThrow(new RegExp(`belongs to ${repoA}, not ${repoB}`));
+    // /work/get hides other projects' items instead of leaking them.
+    const getWrong = await (await fetch(`http://127.0.0.1:${office.port}/work/get`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: opened.work.id, cwd_project: repoB }),
+    })).json();
+    expect(getWrong.work).toBeNull();
+    const getRight = await (await fetch(`http://127.0.0.1:${office.port}/work/get`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: opened.work.id, cwd_project: repoA }),
+    })).json();
+    expect(getRight.work.events).toBe(1);
+    expect(getRight.work.closed).toBe(false);
+
+    // Blank note validation still runs before ID lookup on direct HTTP calls.
+    const blankNote = await fetch(`http://127.0.0.1:${office.port}/work/note`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: 999999, text: "   ", cwd_project: repoA }),
+    });
+    expect(blankNote.status).toBe(400);
+    expect((await blankNote.json()).error).toBe("note needs text");
+
+    // Linked worktree shares repo-a's scope and can note and close it.
+    const noted = await cli(["work", "note", workId, "from worktree", "--by", "test-1111"], {}, wtA);
+    expect(noted.work.events).toBe(2);
+    const closed = await cli(["work", "close", workId, "done in worktree", "--by", "test-1111"], {}, wtA);
+    expect(closed.work.closed).toBe(true);
+
+    // Unclaimed work is editable unscoped and refused from inside a repo.
+    const unclaimed = await cli(["work", "open", "orphan task", "--by", "test-1111"]);
+    await expect(cli(["work", "note", String(unclaimed.work.id), "nope", "--by", "test-2222"], {}, repoB))
+      .rejects.toThrow(/belongs to unclaimed/);
+    await expect(cli(["work", "close", String(unclaimed.work.id), "nope", "--by", "test-2222"], {}, repoB))
+      .rejects.toThrow(/belongs to unclaimed/);
+    const notedUnclaimed = await cli(["work", "note", String(unclaimed.work.id), "progress", "--by", "test-1111"]);
+    expect(notedUnclaimed.work.events).toBe(2);
+    const closedUnclaimed = await cli(["work", "close", String(unclaimed.work.id), "cleaned up", "--by", "test-1111"]);
+    expect(closedUnclaimed.work.closed).toBe(true);
+
+    // Memory forget enforces project scope, allows global from anywhere, and allows explicit --project with scope_note.
+    const memA = await cli(["remember", "repo-a secret rule", "--by", "test-1111"], {}, repoA);
+    const memA2 = await cli(["remember", "repo-a second rule", "--by", "test-1111"], {}, repoA);
+    const memGlobal = await cli(["remember", "everywhere rule", "--global", "--by", "test-1111"], {}, repoA);
+    await expect(cli(["forget", String(memA.memory.id), "--by", "test-2222"], {}, repoB))
+      .rejects.toThrow(new RegExp(`belongs to ${repoA}, not ${repoB}`));
+    expect((await cli(["list"])).memories.map((m: any) => m.id)).toContain(memA.memory.id);
+    // Global memory stays forgettable from another repo.
+    expect((await cli(["forget", String(memGlobal.memory.id), "--by", "test-2222"], {}, repoB)).ok).toBe(true);
+    // Worktree can forget repo-a's memory.
+    expect((await cli(["forget", String(memA.memory.id), "--by", "test-1111"], {}, wtA)).ok).toBe(true);
+    // Explicit --project override from repo-b works and emits scope_note warning on stderr.
+    const overridden = await cli(["forget", String(memA2.memory.id), "--project", repoA, "--by", "test-2222"], {}, repoB);
+    expect(overridden.ok).toBe(true);
+    expect(lastStderr).toContain("One agent works in one repository");
+    // Missing memory still exits 1 with "no memory #<id>".
+    await expect(cli(["forget", "999999", "--by", "test-1111"], {}, repoA)).rejects.toThrow(/no memory #999999/);
+  });
+
+  test("briefing warnings stay scoped to service health and exclude global open-work warnings", async () => {
+    for (let i = 0; i < 22; i++) {
+      await cli(["work", "open", `beta item ${i}`, "--project", "/p/beta", "--by", "test-2222"]);
+    }
+    const peeked = await cli(["peek", "--project", "/p/alpha", "--by", "test-1111"]);
+    expect(peeked.store.work_open).toBeGreaterThanOrEqual(22);
+    expect(peeked.warnings).toEqual([]);
+  });
+
+  test("unsigned writes warn on stderr (including blank author), while signed writes and forget stay quiet", async () => {
+    const repo = gitRepo("signing");
+    const mem = await cli(["remember", "unsigned fact"], {}, repo);
+    expect(lastStderr).toContain("unsigned write");
+    await cli(["remember", "whitespace author fact", "--by", "   "], {}, repo);
+    expect(lastStderr).toContain("unsigned write");
+    await cli(["remember", "signed fact", "--by", "test-1111"], {}, repo);
+    expect(lastStderr).not.toContain("unsigned write");
+    const w = await cli(["work", "open", "unsigned task"], {}, repo);
+    expect(lastStderr).toContain("unsigned write");
+    await cli(["work", "note", String(w.work.id), "unsigned note"], {}, repo);
+    expect(lastStderr).toContain("unsigned write");
+    await cli(["work", "close", String(w.work.id), "unsigned close"], {}, repo);
+    expect(lastStderr).toContain("unsigned write");
+    const iss = await cli(["issue", "open", "unsigned issue"], {}, repo);
+    expect(lastStderr).toContain("unsigned write");
+    await cli(["issue", "close", String(iss.issue.id), "resolved"], {}, repo);
+    expect(lastStderr).toContain("unsigned write");
+    // Forget deletes a row without storing an author, so no unsigned-write warning.
+    await cli(["forget", String(mem.memory.id)], {}, repo);
+    expect(lastStderr).not.toContain("unsigned write");
   });
 });
