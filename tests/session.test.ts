@@ -430,5 +430,47 @@ describe("session", () => {
     expect(result.readonly).toBe(true);
     expect(result.notices).toEqual([]);
     expect(result.readonly_note).toContain("no previous check-in");
+    expect(result.stale_work).toEqual([]);
+    expect(result.tidy_note).toBeNull();
+  });
+
+  test("briefing flags stale open work with tidy_note on begin, read-only wording on peek, and handles missing skill", async () => {
+    const db = tempDb();
+    dbs.push(db);
+    const now = Date.parse("2026-12-01T12:00:00.000Z");
+    const oldTs = new Date(now - 20 * 86_400_000).toISOString();
+    const w = openWork(db, { title: "ancient task", project: "/p/alpha", author: "a1" });
+    db.query("UPDATE work SET created_at = ? WHERE id = ?").run(oldTs, w.id);
+    db.query("UPDATE work_events SET created_at = ? WHERE work_id = ?").run(oldTs, w.id);
+
+    // Default skills dir includes office-tidy.
+    const begun = await briefing(db, fakeEmbedder(), {
+      declared: { project: "/p/alpha", author: "a2" },
+      now,
+    });
+    expect(begun.stale_work).toEqual([w.id]);
+    expect(begun.tidy_note).toContain(`#${w.id}`);
+    expect(begun.tidy_note).toContain("office-tidy/SKILL.md");
+    expect(begun.tidy_note).toContain("office work show");
+
+    // Read-only visit gets informational wording and is never told to mutate.
+    const peeked = await briefing(db, fakeEmbedder(), {
+      declared: { project: "/p/alpha", author: "a2" },
+      readonly: true,
+      now,
+    });
+    expect(peeked.stale_work).toEqual([w.id]);
+    expect(peeked.tidy_note).toContain("leave it alone");
+    expect(peeked.tidy_note).not.toContain("office-tidy/SKILL.md");
+
+    // Missing office-tidy skill still reports stale_work and falls back cleanly.
+    const noSkill = await briefing(db, fakeEmbedder(), {
+      declared: { project: "/p/alpha", author: "a2" },
+      skillsDir: "/tmp/office-no-such-skills-dir-for-test",
+      now,
+    });
+    expect(noSkill.stale_work).toEqual([w.id]);
+    expect(noSkill.tidy_note).toContain(`#${w.id}`);
+    expect(noSkill.tidy_note).not.toContain("SKILL.md");
   });
 });

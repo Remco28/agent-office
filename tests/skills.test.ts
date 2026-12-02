@@ -130,6 +130,7 @@ describe("skills", () => {
     const listing = listSkills(join(ROOT, "skills"), "any-host");
     expect(listing.problems).toEqual([]);
     expect(listing.skills.map((s) => s.name)).toContain("human-feedback");
+    expect(listing.skills.map((s) => s.name)).toContain("office-tidy");
     expect(listing.manual.map((s) => s.name)).toEqual(["unslop"]);
   });
 });

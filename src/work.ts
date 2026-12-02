@@ -80,6 +80,94 @@ function insertEvent(
   ).run(workId, kind, text, author, new Date().toISOString());
 }
 
+export type WorkEvent = {
+  id: number;
+  kind: WorkEventKind;
+  text: string;
+  author: string | null;
+  at: string;
+};
+
+export type WorkEventList = {
+  events: WorkEvent[];
+  total: number;
+  omitted: number;
+};
+
+/** Days without an event before an open work item is flagged as stale. */
+export const STALE_IDLE_DAYS = 14;
+const DAY_MS = 86_400_000;
+
+/**
+ * Bounded chronological trail for one work item. When an item has more events
+ * than `limit`, keeps the opening event and the most recent tail so callers
+ * still see why the work began and where it last stopped.
+ */
+export function listWorkEvents(db: Database, workId: number, limit = 50): WorkEventList {
+  const cap = clampLimit(limit, 50, 200);
+  const rows = db
+    .query(
+      `SELECT id, kind, text, author, created_at
+       FROM work_events
+       WHERE work_id = ?
+       ORDER BY id ASC`,
+    )
+    .all(workId) as Array<{
+    id: number;
+    kind: WorkEventKind;
+    text: string;
+    author: string | null;
+    created_at: string;
+  }>;
+  const all: WorkEvent[] = rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    text: row.text,
+    author: row.author,
+    at: row.created_at,
+  }));
+  const total = all.length;
+  if (total <= cap) return { events: all, total, omitted: 0 };
+  if (cap === 1) return { events: [all[0]], total, omitted: total - 1 };
+  const tail = all.slice(-(cap - 1));
+  return { events: [all[0], ...tail], total, omitted: total - cap };
+}
+
+/**
+ * Open work IDs in one project untouched for at least `days` days, oldest
+ * touched first with ID as tie-breaker. Checks every open item in the project,
+ * even those beyond the briefing's `open_work` preview cap. Adding a note
+ * updates `last_at` and naturally clears staleness for another window.
+ */
+export function staleWorkIds(
+  db: Database,
+  project: string | null | undefined,
+  now = Date.now(),
+  days = STALE_IDLE_DAYS,
+): number[] {
+  if (!project) return [];
+  const matches = scopeProjects(project);
+  if (!matches.length) return [];
+  const cutoff = new Date(now - days * DAY_MS).toISOString();
+  const rows = db
+    .query(
+      `SELECT w.id
+       FROM work w
+       WHERE w.project IN (${matches.map(() => "?").join(",")})
+         AND NOT EXISTS (SELECT 1 FROM work_events e WHERE e.work_id = w.id AND e.kind = 'close')
+         AND COALESCE(
+           (SELECT MAX(e.created_at) FROM work_events e WHERE e.work_id = w.id),
+           w.created_at
+         ) <= ?
+       ORDER BY COALESCE(
+         (SELECT MAX(e.created_at) FROM work_events e WHERE e.work_id = w.id),
+         w.created_at
+       ) ASC, w.id ASC`,
+    )
+    .all(...matches, cutoff) as Array<{ id: number }>;
+  return rows.map((row) => row.id);
+}
+
 export function getWork(db: Database, id: number): WorkItem | null {
   const row = db
     .query(`${ITEMS_SQL} WHERE w.id = ?`)

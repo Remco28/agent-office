@@ -23,6 +23,8 @@ import {
   logChars,
   openWorkCount,
   recentEvents,
+  STALE_IDLE_DAYS,
+  staleWorkIds,
   unclaimedWorkCount,
   workCount,
   type WorkEventSummary,
@@ -393,6 +395,11 @@ export type Briefing = {
   /** Why the open work above is the unclaimed set, when there was no project
    *  to scope it to. Null when it was scoped normally. */
   open_work_note: string | null;
+  /** Open work IDs in this project untouched for at least 14 days, oldest first.
+   *  Checks all open work in the project, including items beyond open_work's cap. */
+  stale_work: number[];
+  /** Prompt to tidy stale open work and outdated memories when stale_work is non-empty. */
+  tidy_note: string | null;
   memories: Hit[];
   /**
    * This project's sessions seen in the last two weeks, newest first, at most
@@ -510,6 +517,17 @@ export async function briefing(
   const openWork = scope.project
     ? listWork(db, { kind: "project", project: scope.project }, { limit: BRIEFING_WORK })
     : listWork(db, { kind: "unclaimed" }, { limit: BRIEFING_WORK });
+  const now = opts.now ?? Date.now();
+  const staleWork = staleWorkIds(db, scope.project, now);
+  const tidySkill = skills.skills.find((s) => s.name === "office-tidy") ?? null;
+  const staleList = staleWork.map((id) => `#${id}`).join(", ");
+  const tidyNote = !staleWork.length
+    ? null
+    : readOnly
+      ? `this project has open work untouched for ${STALE_IDLE_DAYS}+ days (${staleList}; inspect any item with \`office work show <id>\`). You were told not to change anything, so leave it alone and mention it only if relevant`
+      : tidySkill
+        ? `this project has open work untouched for ${STALE_IDLE_DAYS}+ days (${staleList}; some may sit past open_work's preview cap — inspect any item with \`office work show <id>\`). Follow ${tidySkill.path} to check them and this project's memories against the repo, tidy what is clearly finished or wrong, leave genuine judgment calls open, and give the human a short summary (skip if the human only asked a quick question needing an immediate answer)`
+        : `this project has open work untouched for ${STALE_IDLE_DAYS}+ days (${staleList}; inspect any item with \`office work show <id>\`). Check whether they are finished or still paused`;
   // A watermark is a personal thing — it means "since *you* were here". A
   // fresh agent has none, and answering that with nothing is what sends a
   // stranger hunting the machine for changes it never made. So a stranger is
@@ -526,7 +544,7 @@ export async function briefing(
           limit: BRIEFING_NOTICES,
         })
       : recentEvents(db, { project: scope.project, latest: true, limit: BRIEFING_NOTICES });
-  const recentCutoff = new Date((opts.now ?? Date.now()) - SESSION_RECENT_DAYS * DAY_MS).toISOString();
+  const recentCutoff = new Date(now - SESSION_RECENT_DAYS * DAY_MS).toISOString();
   const allSessions = listSessions(db);
   // A fresh project that shares its git history with one whose folder is gone
   // may be that project, moved. Said, never acted on: notes only move when
@@ -581,6 +599,8 @@ export async function briefing(
     // scope rule exists to prevent. `open_work_note` says why it is empty.
     open_work: openWork,
     open_work_note: scope.project || !openWork.length ? null : UNCLAIMED_WORK_NOTE,
+    stale_work: staleWork,
+    tidy_note: tidyNote,
     notices,
     notices_since: watermark,
     notices_note: !watermark && notices.length ? RECENT_ACTIVITY_NOTE : null,

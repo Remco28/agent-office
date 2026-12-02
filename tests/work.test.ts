@@ -3,12 +3,14 @@ import {
   closeWork,
   getWork,
   listWork,
+  listWorkEvents,
   logChars,
   noteWork,
   openWork,
   openWorkCount,
   pruneLog,
   recentEvents,
+  staleWorkIds,
   unclaimedWorkCount,
 } from "../src/work";
 import { tempDb } from "./helpers";
@@ -198,5 +200,88 @@ describe("work log", () => {
     closeWork(db, orphan.id);
     expect(listWork(db, { kind: "unclaimed" })).toEqual([]);
     expect(unclaimedWorkCount(db)).toBe(1);
+  });
+
+  test("listWorkEvents returns a bounded chronological trail, including limit=1 and eventless rows", () => {
+    const db = tempDb();
+    dbs.push(db);
+    const item = openWork(db, { title: "long task", project: "alpha", author: "a1" });
+    noteWork(db, item.id, { text: "step 1", author: "a1" });
+    noteWork(db, item.id, { text: "step 2", author: "a1" });
+    noteWork(db, item.id, { text: "step 3", author: "a1" });
+    closeWork(db, item.id, { text: "finished", author: "a1" });
+
+    const full = listWorkEvents(db, item.id, 50);
+    expect(full.total).toBe(5);
+    expect(full.omitted).toBe(0);
+    expect(full.events.map((e) => e.text)).toEqual(["long task", "step 1", "step 2", "step 3", "finished"]);
+
+    // Truncation keeps the opening event and the latest tail.
+    const bounded = listWorkEvents(db, item.id, 3);
+    expect(bounded.total).toBe(5);
+    expect(bounded.omitted).toBe(2);
+    expect(bounded.events.map((e) => e.text)).toEqual(["long task", "step 3", "finished"]);
+
+    // limit=1 keeps only the opening event (must not hit slice(-0)).
+    const one = listWorkEvents(db, item.id, 1);
+    expect(one.total).toBe(5);
+    expect(one.omitted).toBe(4);
+    expect(one.events.map((e) => e.text)).toEqual(["long task"]);
+
+    // Eventless work row succeeds cleanly.
+    const bare = db
+      .query("INSERT INTO work (title, project, author, created_at) VALUES (?, ?, ?, ?) RETURNING id")
+      .get("eventless", "alpha", "a1", "2026-01-01T00:00:00.000Z") as { id: number };
+    expect(listWorkEvents(db, bare.id)).toEqual({ events: [], total: 0, omitted: 0 });
+  });
+
+  test("staleWorkIds flags open items untouched for 14+ days, clears when noted, and checks past open_work cap", () => {
+    const db = tempDb();
+    dbs.push(db);
+    const now = Date.parse("2026-12-01T12:00:00.000Z");
+    const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
+
+    const oldest = openWork(db, { title: "oldest stale", project: "/p/alpha", author: "a1" });
+    const exact14 = openWork(db, { title: "exact 14d", project: "/p/alpha", author: "a1" });
+    const fresh = openWork(db, { title: "fresh item", project: "/p/alpha", author: "a1" });
+    const closedOld = openWork(db, { title: "closed old", project: "/p/alpha", author: "a1" });
+    closeWork(db, closedOld.id, { text: "done", author: "a1" });
+    const otherProj = openWork(db, { title: "other proj stale", project: "/p/beta", author: "a1" });
+
+    // 10 newer fresh items so `oldest` sits past BRIEFING_WORK (10).
+    for (let i = 0; i < 10; i++) {
+      const w = openWork(db, { title: `recent ${i}`, project: "/p/alpha", author: "a1" });
+      db.query("UPDATE work SET created_at = ? WHERE id = ?").run(daysAgo(1), w.id);
+      db.query("UPDATE work_events SET created_at = ? WHERE work_id = ?").run(daysAgo(1), w.id);
+    }
+
+    // Eventless stale row uses work.created_at fallback.
+    const eventless = db
+      .query("INSERT INTO work (title, project, author, created_at) VALUES (?, ?, ?, ?) RETURNING id")
+      .get("eventless old", "/p/alpha", "a1", daysAgo(20)) as { id: number };
+
+    for (const [id, d] of [
+      [oldest.id, 30],
+      [exact14.id, 14],
+      [fresh.id, 5],
+      [closedOld.id, 40],
+      [otherProj.id, 40],
+    ] as const) {
+      db.query("UPDATE work SET created_at = ? WHERE id = ?").run(daysAgo(d), id);
+      db.query("UPDATE work_events SET created_at = ? WHERE work_id = ?").run(daysAgo(d), id);
+    }
+
+    // Oldest touched first, including the eventless row and items past the top-10 preview.
+    expect(staleWorkIds(db, "/p/alpha", now)).toEqual([oldest.id, eventless.id, exact14.id]);
+    // Unscoped returns nothing.
+    expect(staleWorkIds(db, null, now)).toEqual([]);
+
+    // Adding a note refreshes last_at and naturally clears staleness.
+    noteWork(db, exact14.id, { text: "still paused per Frank", author: "a1" });
+    db.query("UPDATE work_events SET created_at = ? WHERE work_id = ? AND kind = 'note'").run(
+      daysAgo(0),
+      exact14.id,
+    );
+    expect(staleWorkIds(db, "/p/alpha", now)).toEqual([oldest.id, eventless.id]);
   });
 });

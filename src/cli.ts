@@ -174,6 +174,8 @@ function help(): string {
 
   office work                 unfinished work for this project; with no
                               project named, the items filed unclaimed
+  office work show <id>       bounded chronological trail for one work item
+                              in this project (--limit n, default 50)
   office work open <title>    start a piece of work
   office work note <id> <text>   append where you got to
   office work close <id> [text]  say it is finished
@@ -244,6 +246,8 @@ type BriefingView = {
   preferences: Hit[];
   open_work: Array<{ id: number; title: string; last_note: string | null; last_note_author: string | null }>;
   open_work_note?: string | null;
+  stale_work?: number[];
+  tidy_note?: string | null;
   memories: Hit[];
   readonly?: boolean;
   readonly_note?: string | null;
@@ -347,6 +351,9 @@ function printBriefing(data: BriefingView): void {
       out.push(`  #${item.id}  ${item.title}${note}`);
     }
     if (data.open_work_note) out.push(`  ${data.open_work_note}`);
+    if (data.tidy_note) out.push(`  tidy: ${data.tidy_note}`);
+  } else if (data.tidy_note) {
+    out.push("", `tidy     ${data.tidy_note}`);
   }
   const notices = data.notices ?? [];
   if (data.notices_since || notices.length) {
@@ -702,6 +709,62 @@ export async function main(argv = process.argv): Promise<number> {
         printJson(data);
       }
       printScopeNote(data);
+      return 0;
+    }
+    if (sub === "show") {
+      const id = Number(opts.rest[1]);
+      if (!Number.isInteger(id) || id <= 0) throw new Error("usage: office work show <id> [--limit n]");
+      const limit =
+        opts.limit != null && Number.isFinite(opts.limit) && opts.limit > 0 ? opts.limit : undefined;
+      const data = (await api("/work/get", {
+        method: "POST",
+        body: {
+          id,
+          project: declaredProject(opts),
+          cwd_project: detectCwdProject(),
+          author: declaredAuthor(opts),
+          ...(limit !== undefined ? { limit } : {}),
+        },
+      })) as {
+        work: {
+          id: number;
+          title: string;
+          project: string | null;
+          author: string | null;
+          closed: boolean;
+        } | null;
+        events?: Array<{ id: number; kind: string; text: string; author: string | null; at: string }>;
+        events_total?: number;
+        events_omitted?: number;
+      };
+      if (data.work && !Array.isArray(data.events)) {
+        throw new Error(
+          "running daemon is from an older version without work trails; restart it with `office stop && office serve --detach`",
+        );
+      }
+      if (!data.work) {
+        if (!asText) printJson(data);
+        process.stderr.write(`no work #${id} in this project\n`);
+        return 1;
+      }
+      if (asText) {
+        const status = data.work.closed ? "closed" : "open";
+        process.stdout.write(`#${data.work.id} [${status}]  ${data.work.title}\n`);
+        const events = data.events ?? [];
+        const omitted = data.events_omitted ?? 0;
+        events.forEach((ev, idx) => {
+          if (idx === 1 && omitted > 0) {
+            process.stdout.write(`  ... (${omitted} event(s) omitted; pass --limit to see more)\n`);
+          }
+          const when = ev.at.slice(0, 16).replace("T", " ");
+          process.stdout.write(`  ${when}  ${ev.kind}${byline(ev.author)}  ${ev.text}\n`);
+        });
+        if (events.length === 1 && omitted > 0) {
+          process.stdout.write(`  ... (${omitted} event(s) omitted; pass --limit to see more)\n`);
+        }
+      } else {
+        printJson(data);
+      }
       return 0;
     }
     if (sub === "open") {

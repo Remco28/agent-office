@@ -130,7 +130,7 @@ What a human should know:
   | read by | meaning | time |
   | retention | never pruned | the oldest closed work is dropped past `OFFICE_LOG_CAP` |
 
-  Done is not a status. Work stays open until someone writes a closing line, so an agent that dies mid-task leaves an accurate record.
+  Done is not a status. Work stays open until someone writes a closing line, so an agent that dies mid-task leaves an accurate record. Use `office work show <id>` to inspect a single item's trail. When a project has open work untouched for 14 days, `office begin` flags those IDs and points the agent to the `office-tidy` skill so it checks them against the repository and closes what is clearly settled.
 - **Names are signatures.** `--by codex` hands back a name like `codex-4821` for that run, and every later write signs with it. So you can tell which provider and which run did what. A call with no name is unsigned, and the office says so.
 - **Nothing is lost quietly.** The office refuses a memory with no project, because no read would find it. It shows work with no project as unclaimed. Reads never write. `office peek` is a check-in that writes nothing, for an agent told not to change anything.
 - **Moved and removed projects.** A check-in records the repository's first commit. If a folder moves, the first check-in in the new folder says so and asks the agent to check with you. `office move <old path>` then brings the notes over. It refuses on a copy, a merge or a different history. `office status` lists projects whose folder is not found and that still hold memories or unfinished work. The office never deletes anything for being gone.

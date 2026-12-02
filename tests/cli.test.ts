@@ -61,7 +61,7 @@ describe("CLI and daemon integration", () => {
     await cli(["work", "open", "half-done thing", "--project", "/p/alpha", "--by", "test-1111"]);
     await cli(["remember", "alpha fact", "--project", "/p/alpha", "--by", "test-1111"]);
     const keys = Object.keys(await cli(["peek", "--project", "/p/alpha"]));
-    for (const early of ["warnings", "open_work", "notices", "memories"]) {
+    for (const early of ["warnings", "open_work", "stale_work", "tidy_note", "notices", "memories"]) {
       for (const late of ["issues", "preferences", "skills", "tools"]) {
         expect(keys.indexOf(early)).toBeLessThan(keys.indexOf(late));
       }
@@ -352,5 +352,50 @@ describe("CLI and daemon integration", () => {
     // Forget deletes a row without storing an author, so no unsigned-write warning.
     await cli(["forget", String(mem.memory.id)], {}, repo);
     expect(lastStderr).not.toContain("unsigned write");
+  });
+
+  test("office work show returns bounded chronological trails within project scope", async () => {
+    const repoA = gitRepo("show-a");
+    const repoB = gitRepo("show-b");
+    const opened = await cli(["work", "open", "multi-step work", "--by", "test-1111"], {}, repoA);
+    const id = String(opened.work.id);
+    for (const step of ["step 1", "step 2", "step 3", "step 4"]) {
+      await cli(["work", "note", id, step, "--by", "test-1111"], {}, repoA);
+    }
+
+    const full = await cli(["work", "show", id, "--by", "test-1111"], {}, repoA);
+    expect(full.work.id).toBe(opened.work.id);
+    expect(full.events_total).toBe(5);
+    expect(full.events_omitted).toBe(0);
+    expect(full.events.map((e: any) => e.text)).toEqual([
+      "multi-step work",
+      "step 1",
+      "step 2",
+      "step 3",
+      "step 4",
+    ]);
+
+    // Bounded --limit keeps open event + recent tail and reports omitted count.
+    const limited = await cli(["work", "show", id, "--limit", "3", "--by", "test-1111"], {}, repoA);
+    expect(limited.events_omitted).toBe(2);
+    expect(limited.events.map((e: any) => e.text)).toEqual(["multi-step work", "step 3", "step 4"]);
+
+    // --limit 1 returns only the opening event cleanly.
+    const one = await cli(["work", "show", id, "--limit", "1", "--by", "test-1111"], {}, repoA);
+    expect(one.events_omitted).toBe(4);
+    expect(one.events.map((e: any) => e.text)).toEqual(["multi-step work"]);
+    const oneText: string = await cli(["work", "show", id, "--limit", "1", "--text", "--by", "test-1111"], {}, repoA);
+    expect(oneText).toContain("4 event(s) omitted");
+
+    // Invalid --limit falls back to default instead of becoming 1 via Number(null).
+    const badLim = await cli(["work", "show", id, "--limit", "abc", "--by", "test-1111"], {}, repoA);
+    expect(badLim.events_omitted).toBe(0);
+    expect(badLim.events).toHaveLength(5);
+
+    // Cross-project and missing IDs both exit 1 with "no work #<id> in this project".
+    await expect(cli(["work", "show", id, "--by", "test-2222"], {}, repoB))
+      .rejects.toThrow(new RegExp(`no work #${id} in this project`));
+    await expect(cli(["work", "show", "999999", "--by", "test-1111"], {}, repoA))
+      .rejects.toThrow(/no work #999999 in this project/);
   });
 });

@@ -26,7 +26,7 @@ import {
   resolveScope,
 } from "./session";
 import { closeIssue, getIssue, listIssues, noteIssue, openIssue } from "./issues";
-import { closeWork, getWork, listWork, noteWork, openWork, type WorkRead } from "./work";
+import { closeWork, getWork, listWork, listWorkEvents, noteWork, openWork, type WorkRead } from "./work";
 import { listTools, removeTool, upsertTool } from "./tools";
 import { listSkills } from "./skills";
 import { createSkillSearch } from "./skill-search";
@@ -514,8 +514,19 @@ export function serve(opts?: { embedder?: Embedder; port?: number }): Office {
         author: str(body.author),
         cwdProject: str(body.cwd_project),
       });
-      const item = getWork(db, Number(body.id));
-      return json({ work: item && item.project === scope.project ? item : null });
+      const id = Number(body.id);
+      const item = Number.isInteger(id) && id > 0 ? getWork(db, id) : null;
+      if (!item || item.project !== scope.project) {
+        return json({ work: null, events: [], events_total: 0, events_omitted: 0 });
+      }
+      const rawLimit = typeof body.limit === "number" ? body.limit : undefined;
+      const trail = listWorkEvents(db, item.id, rawLimit);
+      return json({
+        work: item,
+        events: trail.events,
+        events_total: trail.total,
+        events_omitted: trail.omitted,
+      });
     }
 
     if (req.method === "GET" && path === "/issues") {
