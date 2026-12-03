@@ -1,6 +1,6 @@
 ---
 name: models
-description: Which model to use for each job when you start another agent, such as a review-loop reader or a Codex, Grok, Gemini or Claude agent you hand work to. One table by job and provider, and how to check it against what each CLI offers before you start. Use it whenever you pick a model for another agent.
+description: Which model to use for each job when you start another agent, such as a review-loop reader or a Codex, Gemini or Claude agent you hand work to. One table by job and provider, and how to check it against what each CLI offers before you start. Use it whenever you pick a model for another agent.
 ---
 
 # Models
@@ -11,13 +11,13 @@ The choices are the human's. Models change every few weeks, so the table is chec
 
 ## The table
 
-| Job | Codex | Claude | Grok | Gemini |
-|---|---|---|---|---|
-| Read prose or screenshots | `gpt-6.2-sol` | `claude-sonnet-5-5` | `grok-4.7` | `gemini-4-neon-medium` |
-| Review code | `gpt-6.2-sol` | `claude-opus-5-5` | `grok-4.7` | `gemini-4-neon-high` |
-| Code a well-specced task | `gpt-6.2-sol` | `claude-opus-5-5` or `claude-sonnet-5-5`, high reasoning | not chosen | `gemini-4-neon-high` |
-| Design (look, layout, taste) | `gpt-6.2-astra` | `claude-fable-5-2` | not chosen | `gemini-4-neon-high` |
-| Use the app in a browser | none | `claude-sonnet-5-5` | none | none |
+| Job | Codex | Claude | Gemini |
+|---|---|---|---|
+| Read prose or screenshots | `gpt-6.2-sol` | `claude-sonnet-5-5` | `gemini-4-neon-medium` |
+| Review code | `gpt-6.2-sol` | `claude-opus-5-5` | `gemini-4-neon-high` |
+| Code a well-specced task | `gpt-6.2-sol` | `claude-opus-5-5` or `claude-sonnet-5-5`, high reasoning | `gemini-4-neon-high` |
+| Design (look, layout, taste) | `gpt-6.2-astra` | `claude-fable-5-2` | `gemini-4-neon-high` |
+| Use the app in a browser | none | `claude-sonnet-5-5` | none |
 
 Reasons, all chosen by Frank on 2026-11-15 unless dated otherwise:
 
@@ -26,14 +26,20 @@ Reasons, all chosen by Frank on 2026-11-15 unless dated otherwise:
 - `gpt-6.2-sol` is cheap, follows directions very well and is highly intelligent, though below Astra. Frank's early read (2026-11-18, provisional) is that it suits code review and coding a task that is already well specified. Give it a clear spec, not an open problem.
 - `gpt-6.2-astra` is highly intelligent at moderate cost and has good taste, so it is for design. It is erratic, and weaker at coding and at following directions, so do not give it code to write or a strict procedure. Treat what it returns as a proposal to check. Frank's early read (2026-11-18, provisional).
 - For Claude, design gets `claude-fable-5-2`, which Frank chose for sure but which is expensive. Use it where design matters, not for every small tweak. A well-specced coding task gets Opus 5.5 or Sonnet 5.5 at a higher reasoning level (Frank, 2026-11-18).
-- Grok stays as it is until Grok 4.8 arrives, so Grok has no design or coding pick. Use `grok-4.7` only for the jobs it already has (Frank, 2026-11-18).
 - Both 6.2 rows are a gut call from the first days. They need more evaluation. When one is tested, correct the row and say what you saw.
-- Grok has one model worth using, `grok-4.7`.
 - Gemini uses Neon for every job: `gemini-4-neon-medium` for reading, `gemini-4-neon-high` for review, well-specced coding and design (Frank, 2026-12-01). It replaced Hydrogen for reading and review. Design was `gemini-4-argon-high` until agy 1.5.20 stopped offering it; agy still lists Argon only as `gemini-pro-orchestrator-argon`, which is not a model to pick here.
 - Screenshots count as reading. Any model in the table can see images, so a UI reader is a prose reader that is given images.
 - Using the app means driving a browser against a local server. In the review-loop sandbox only Claude can start one (see `../review-loop/readers.md`), so the other columns are empty for that job.
 
-The CLI has to pass the image to the model too. On 2026-11-15, Codex 0.169.0 (read-only sandbox), Grok 1.0.77 (strict sandbox) and agy 1.5.9 each opened a PNG from their folder and read a random code in it correctly. If you add a provider, test it the same way before you give it screenshots.
+The CLI has to pass the image to the model too. On 2026-11-15, Codex 0.169.0 (read-only sandbox), Grok 1.0.77 (strict sandbox, now unavailable) and agy 1.5.9 each opened a PNG from their folder and read a random code in it correctly. If you add a provider, test it the same way before you give it screenshots.
+
+## Unavailable
+
+Do not start an agent on a provider listed here, even if its CLI is installed or its recipe is still in a skill. If a plan or a profile needs another reader, use a provider from the table and say so. Bring one back only when the human says so.
+
+| Provider | Why | Date |
+|---|---|---|
+| Grok | It now needs a billing plan Frank does not have. It may return. Before the change it read and reviewed code with `grok-4.7` and had no design, coding or browser pick | 2026-12-02 |
 
 ## Before you start an agent
 
@@ -41,7 +47,6 @@ The CLI has to pass the image to the model too. On 2026-11-15, Codex 0.169.0 (re
 2. **Check that each model is still offered.** List what each CLI has:
    ```bash
    codex debug models | jq -r '.models[].slug'
-   grok models
    agy models
    ```
    Claude Code has no list command. A model it does not offer fails at once, so start the agent and read the error.
