@@ -29,6 +29,8 @@ If you leave out 6, you will spend a round sorting out faults in your own captur
 
 **Give specialists the real thing.** The reader auditing accessibility gets the source and the scripts, not a text dump. Its brief also says *"many ARIA attributes are set by JavaScript at init; check the JS before reporting a missing attribute."* That single sentence removed the most common false finding.
 
+**Put measured runtime facts in `PROBLEM.md`, without your hypothesis.** When a peer design review depends on how a tool behaves at runtime and read-only peers cannot execute it, run a quick one-shot probe first and record the raw facts in `PROBLEM.md`: inputs, tool versions, and observed outputs. Keep the wording neutral, with no hint of your proposed design or expected fix. That keeps blind solvers genuinely blind and keeps critics from guessing how the tool behaves.
+
 ## What fails
 
 - **One persona asked both to judge success and to hunt faults.** It will hunt, every time. Split the two jobs between two personas.

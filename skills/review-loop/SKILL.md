@@ -1,6 +1,6 @@
 ---
 name: review-loop
-description: Review something you made by giving it to fresh reader agents, and be strict about which of their answers you believe. It is heavy, so use it only when the user asks for it. If a piece of work looks important enough, ask the user first. It fits a document, page, manual, API reference, UI, design or codebase that should work for a stranger. It does not replace human review.
+description: Review something you made by giving it to fresh reader agents, and be strict about which of their answers you believe. It is heavy, so use it only when the user asks for it. If a piece of work looks important enough, ask the user first. It fits a plan before you build it, or a document, page, manual, API reference, UI, design or codebase that should work for a stranger. It does not replace human review.
 ---
 
 # The review loop
@@ -17,8 +17,8 @@ Whatever the size of the job:
 
 1. **Run the checks you can run yourself first.** This is step 0.
 2. **Confirm the rules with the person who knows.** This is step 1.
-3. **Before you stop, have the disposition auditor check your ratings and where each finding came from.** The cast describes it. In the light review, below, its step 5 takes the place of this.
-4. **Hand it to the human at the end**, and show them each round on a page they can take in at a glance, as [`human-page.md`](human-page.md) describes. In the light review, a short account in the chat is enough.
+3. **Before you stop, have the disposition auditor check your ratings and where each finding came from.** The cast describes it. In the light review, below, its step 5 takes the place of this. Peer design review has no code or ratings to audit.
+4. **Hand it to the human at the end**, and show them each round on a page they can take in at a glance, as [`human-page.md`](human-page.md) describes. In the light review, a short account in the chat is enough. In peer design review, `SYNTHESIS.md` and a short account in the chat take its place.
 
 **Agree the stakes with the human first.** The stakes are what the thing is, who relies on it, and what a failure would cost them. They set the size of the cast and the number of rounds, and they decide when to stop.
 
@@ -26,12 +26,25 @@ The human usually can't foresee the stakes in full, so don't ask them to. Draft 
 
 How many readers, which specialists and how many rounds all depend on how big and how important the thing is.
 
+## Peer design review
+
+Use this mode before building a non-trivial design, an architecture change, or a risky refactor where challenging the plan up front saves rework later. It is advisory and pre-code: nobody writes code, there is no multi-round ledger, and there is no HTML page. Start every peer from the shell using [`readers.md`](readers.md) and choose models from [`../models/SKILL.md`](../models/SKILL.md).
+
+1. **Run empirical probes first if runtime behavior matters.** If the plan depends on how a tool or runtime behaves and read-only peers cannot execute it, run a quick one-shot probe yourself first, as step 0 describes, and put only the raw measured facts into `PROBLEM.md`.
+2. **Freeze `PROBLEM.md` and `PLAN.md`** in `review-loop/<topic>/` before anyone reads them:
+   - `PROBLEM.md` states the problem, goals, constraints, real-world usage, and any measured facts from probes. Include zero hints about your proposed solution.
+   - `PLAN.md` states the candidate plan and any pointed questions you want critics to press on.
+3. **Run critics and blind solvers in parallel across providers.** Start one or two critics with `PROBLEM.md` and `PLAN.md` to break the plan and answer your questions. Start one or two blind solvers with `PROBLEM.md` alone, in a clean copy with no plan and no built work, as [`readers.md`](readers.md) describes for blind solvers. Spread them across different providers where you can.
+4. **Read every report before acting on any.** Save each report in `review-loop/<topic>/`, then write `review-loop/<topic>/SYNTHESIS.md` with the converged fixes, proposed cuts, places where blind solvers took a better path, and any open decisions for the human.
+5. **Watch which way the plan moves.** If peer feedback makes the plan smaller and cleaner, build it after confirming any open decisions with the human. If the plan keeps growing, with more parts, more state, or more places touched, stop and rethink the approach with the human. If you revise the plan for a second pass, give it to a *fresh* group of peers, never the same one.
+6. **Clean up and hand off.** Delete every scratch copy under `~/.cache` once the reports are saved in `review-loop/<topic>/`. Give the human a short summary in the chat with the path to `SYNTHESIS.md` and the decisions that need their call.
+
 ## The light review
 
 For a small, contained change whose decisions the human has already made, the full loop is more than the change needs. Examples are a removal the human asked for, or a rule they chose. The light review has the steps below, and you start every reader in it as in step 3.
 
 1. **Write the plan plainly and freeze it** before anyone reads it, as in step 3, in `review-loop/<change>/PLAN.md`. Work already built gets a plan too. That plan says the work is already built and describes what was built, and the steps below still run.
-2. **If the change alters what is stored or computed**, run the peer step from step 5. Give the plan to one critic to break, and give one blind solver only the problem and the human's decisions. Use different models for the two where you can. A plain removal or a change of wording skips this. Peers often find a decision the human never made, and that decision goes to the human, as in step 5.
+2. **If the change alters what is stored or computed**, run peer design review, as above and in step 5. Give the plan to one critic to break, and give one blind solver only the problem and the human's decisions. Use different models for the two where you can. A plain removal or a change of wording skips this. Peers often find a decision the human never made, and that decision goes to the human, as in step 5.
 3. **Build it, run the tests, and use it once** the way its audience will.
 4. **Put one fix auditor on the diff**, as in the cast.
 5. **Every finding you decline gets a second opinion.** Put the critic's and solver's findings that you declined, with your reasons, in the fix auditor's brief. Send any of the fix auditor's own findings that you decline back to it once, with your reason. Record its answer. A decline is a rating, and with no disposition auditor this is the only check on it. Labelling a finding *old*, as in step 4, is a decline too, and goes the same way.
@@ -41,19 +54,25 @@ It stops being light in three cases: when the human has not made the decisions, 
 
 ---
 
-## Step 0: check what can be checked
+## The full loop
+
+Use the full loop for substantial work that needs multi-round verification, a ledger, a disposition audit, and a human review page.
+
+### Step 0: check what can be checked
 
 You can check many claims mechanically against a source of truth. Run every example, diff against the spec, check every name against the list, and run the tests. Do that before spending a reader, as a script you can re-run each round. What the script finds is verified and gets fixed, unless it is *old*, as step 4 defines.
 
 Know its limit. A check proves that the source *says* something, not that the source is right. Where a domain expert is reachable, that is the question to ask them. And a number copied from a source is not checked until you do the arithmetic it implies. For example, a sample of two per group cannot give the p-value printed beside it.
 
-## Step 1: the success question, and the rules
+**Probe unknown runtime behavior before starting peers.** When a plan depends on how a tool behaves at runtime and read-only peers cannot execute it, such as how a renderer handles exposure or outlines, or how a CLI behaves on a real input, run a quick one-shot probe yourself first. Record only the raw measured facts in `PROBLEM.md`: the command or input, the tool version, and the observed output. State those facts neutrally, without mentioning your proposed design, expected outcome, or hypothesis. That keeps blind solvers genuinely blind and keeps critics from wasting their review guessing how the tool behaves.
+
+### Step 1: the success question, and the rules
 
 **Write one sentence a reader must satisfy.** If you can't, stop, because you don't yet know what the work is for. For something read from start to finish, ask *can they say X in their own words after one read?* For something consulted in pieces, such as a reference or a manual, ask *can they complete a named task, looking things up as they go?* Make it about the reader's task, not the document's contents.
 
 **Confirm the rules before any reader sees the thing.** Sometimes the artifact applies rules from outside itself, such as how a business charges, what a regulation requires, or how a group actually works. Then write those rules in plain words, one per line, and have the person who knows confirm them. Readers check the artifact against *your* idea of it, and none of them can tell you the idea is wrong. For a short piece, the rules may just be its facts, such as times, dates and names. Get them from the user. If you can't reach the person who knows, mark the rules unconfirmed in the ledger and tell the user. Once written, the rules are a source of truth for step 0 and a lens for a reader.
 
-## Step 2: choose a profile
+### Step 2: choose a profile
 
 A **profile**, kept in [`profiles/`](profiles/), sets the audience. It gives the cast, what each reader gets, the house rules and what is out of scope, and for some genres the stop rule. A profile's rules override this file's rules for its genre.
 
@@ -61,7 +80,7 @@ Some work needs two profiles, for example an app's code and how people use the a
 
 If no profile fits, that is normal. Copy the closest one, replace its cast, and write house rules as *rules with a test attached*: "every step has one checkable action", not "steps should be clear". Start from [`profiles/_template.md`](profiles/_template.md). If the piece has a confirmed voice brief from [`../voice-brief/SKILL.md`](../voice-brief/SKILL.md), its audience is your cast and its style rules are your house rules.
 
-## Step 3: prepare, freeze, run
+### Step 3: prepare, freeze, run
 
 - **Give readers the artifact as its audience meets it.** That means rendered, not source, except that code readers get the code and a copy they can run. Name any quirk of your materials as deliberate, for example "the screenshots show animations finished". Otherwise you will spend a round on problems your own setup caused. For a large artifact, give each reader the part their lens needs. **Check that they have all of it**, for example by grepping for an appendix's captions or counting the figures. Readers reason fluently around a missing part and never say it is missing.
 - **Freeze it.** Commit what readers get, or keep it as a patch in the ledger folder, and record the version. A hash of an uncommitted tree proves what was read, but you cannot compare it later, and step 4's *where it came from* needs that comparison. When you review a change, record the version before the change too. Keep each round's fixes separate, as commits or patches, and never squash them into the change.
@@ -71,7 +90,7 @@ If no profile fits, that is normal. Copy the closest one, replace its cast, and 
 - **Brief them in six parts**, and keep the brief short. [`briefs.md`](briefs.md) has worked examples. The six parts are: who they are; the materials, by absolute path in its copy; the artifact's goal, quoted; their questions, numbered; *"Do not hunt for problems to fill space. 'Nothing wrong' is a real and useful answer"*; and the known quirks. **Don't let briefs grow.** Each round you will want to add where to look and what to skip, until the brief decides the answer. Keep it to the role and the question.
 - **Ask whether it worked, not what's wrong.** An agent sent looking for problems returns problems, whether or not they exist. Comprehension readers answer four things: whether it worked for them, what worked, anything actually broken that they are sure of, and the one thing they would change. Named specialists do the fault-hunting, and their brief tells them that nitpicking is their job.
 
-## Step 4: sort what comes back
+### Step 4: sort what comes back
 
 | Tier | Test | Do |
 |---|---|---|
@@ -109,7 +128,7 @@ Set the label by checking, and record how you checked. Run or read the scenario 
 
 Record the answer, and any new stakes, in the ledger. Fixes that cause new problems are normal. Whom those problems reach decides what is tolerable, not how many there are.
 
-## Step 5: fix, then predict
+### Step 5: fix, then predict
 
 **Fix what's verified, and leave the rest.** Fixing forty things teaches you nothing about which of them mattered. You file old ones instead of fixing them, as step 4 says.
 
@@ -119,7 +138,7 @@ Record the answer, and any new stakes, in the ledger. Fixes that cause new probl
 
 **The owner decides what changes outcomes.** Sometimes a fix or build needs a choice that changes what users get or pay, such as a default, a threshold or an edge-case rule. Put that choice to the human in plain words, with your recommendation. A choice written into a comment is still a choice nobody made.
 
-**Before a fix that changes what is stored or computed, think it through with peers.** Write the problem plainly. Give your plan to one or two critics to break, and give the problem alone to one or two others to solve blind. Nobody writes code. Improve the plan and give it to a *fresh* group, never the same one, because nothing has checked what you added since the last pass. Stop when a pass finds only details. **Watch which way it moves.** If each pass makes the plan bigger, with more parts, more state or more places, it is a design problem. Stop and take it to the human. If each pass makes it smaller, build it.
+**Before a fix that changes what is stored or computed, think it through with peers.** Follow *Peer design review*, above. Write the problem plainly in `PROBLEM.md` and your candidate plan in `PLAN.md`. Give the plan to one or two critics to break, and give the problem alone to one or two others to solve blind. Nobody writes code. Improve the plan and give it to a *fresh* group, never the same one, because nothing has checked what you added since the last pass. Stop when a pass finds only details. **Watch which way it moves.** If each pass makes the plan bigger, with more parts, more state or more places, it is a design problem. Stop and take it to the human. If each pass makes it smaller, build it.
 
 **Explain a design to the human before building it**, in short numbered points, each saying what the user will see or do. Plain words show which parts cost users effort for rare cases.
 

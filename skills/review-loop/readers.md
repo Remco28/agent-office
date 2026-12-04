@@ -103,6 +103,12 @@ cd <copy> && sha256sum -c --quiet <round>/<reader>.sha
 
 Save the report in the ledger folder, with the status if time ran out. A killed run's partial report counts for what it is, so say what it didn't reach.
 
+## Optional local launcher wrapper
+
+The inline recipes above are the authoritative reference. Do not commit machine-specific paths or wrapper scripts into this shared repository.
+
+If you run readers often on one computer, you may keep a small launcher script outside git, for example in `~/.local/bin/`, and register it once on that machine with `office tools add`. A local wrapper can hold that computer's existing `bwrap` bind paths, standard copy excludes, and `jq` log extraction so each run does not rebuild the command line by hand. Keep the wrapper faithful to the fence and CLI flags above. Whenever a recipe here changes, update the local wrapper to match and verify it with `probe.sh`.
+
 ## On a computer for the first time
 
 The sandboxes depend on the computer. Before a recipe's first real use, check on the computer itself that `office status` says `ok`. Then copy [`probe.sh`](probe.sh) into a throwaway copy, have the reader run it inside the fence, and check the disk yourself. Tell the reader that this is the owner's check, or it may refuse the whole thing:
