@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nano Banana 3 visual guide</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-subtle: #eef1f5;
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --rule: #d8e0ea;
+      --rule-strong: #94a3b8;
+
+      --banana: #f5c518;
+      --banana-soft: #fef9c3;
+      --banana-deep: #92400e;
+
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --cobalt: #1d4ed8;
+      --cobalt-soft: #eff6ff;
+      --crimson: #b91c1c;
+      --crimson-soft: #fef2f2;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+      --text-heading: 1.375rem;
+      --text-body: 0.9375rem;
+      --text-sm: 0.8125rem;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      padding: 0 0 4rem;
+      font-size: var(--text-body);
+    }
+
+    a {
+      color: var(--cobalt);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background: var(--surface-subtle);
+      color: var(--ink);
+      padding: 0.1em 0.35em;
+      border-radius: 4px;
+    }
+
+    .nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top bar: single compact line on desktop */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .wordmark {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 1.0625rem;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .wordmark:hover {
+      text-decoration: none;
+    }
+
+    .wordmark-mark {
+      width: 24px;
+      height: 24px;
+      flex: none;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .nav-links a {
+      color: var(--ink-muted);
+      transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    /* Main container */
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    /* Masthead: opens straight into reference content */
+    .masthead {
+      padding: 2rem 0 1.5rem;
+      border-bottom: 2px solid var(--ink);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 1rem 2rem;
+      align-items: end;
+    }
+
+    .masthead h1 {
+      margin: 0;
+      font-size: clamp(1.85rem, 3.4vw, 2.5rem);
+      line-height: 1.05;
+      letter-spacing: -0.035em;
+      font-weight: 800;
+    }
+
+    .masthead p {
+      margin: 0.55rem 0 0;
+      color: var(--ink-muted);
+      max-width: 64ch;
+      font-size: var(--text-body);
+    }
+
+    .masthead-meta {
+      text-align: right;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      line-height: 1.65;
+    }
+
+    .masthead-meta strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* Sections */
+    section {
+      padding: 2.25rem 0;
+      border-bottom: 1px solid var(--rule);
+      scroll-margin-top: 3.5rem;
+    }
+
+    section:last-of-type {
+      border-bottom: none;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: var(--text-heading);
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+    }
+
+    .section-lead {
+      margin: 0;
+      color: var(--ink-muted);
+      font-size: var(--text-body);
+      max-width: 62ch;
+    }
+
+    /* Architecture SVG canvas */
+    .diagram-frame {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      padding: 1.25rem;
+      overflow-x: auto;
+    }
+
+    .diagram-svg {
+      display: block;
+      width: 100%;
+      min-width: 680px;
+      height: auto;
+    }
+
+    .diagram-scroll-hint {
+      display: none;
+      margin: 0 0 0.6rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .diagram-note {
+      margin: 0.75rem 0 0;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.5rem;
+    }
+
+    /* Segmented controls (interactive only) */
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+      flex-wrap: wrap;
+    }
+
+    .segmented button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      padding: 0.38rem 0.75rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+                  color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .segmented button:hover {
+      color: var(--ink);
+    }
+
+    .segmented button[aria-selected="true"],
+    .segmented button[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Daydream decision map */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .mode-item {
+      display: grid;
+      grid-template-columns: 48px 1fr;
+      gap: 1rem;
+      padding: 1.15rem 1.25rem;
+      border-bottom: 1px solid var(--rule);
+      align-items: start;
+      transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mode-item:nth-child(odd) {
+      border-right: 1px solid var(--rule);
+    }
+
+    .mode-item:nth-last-child(-n+2) {
+      border-bottom: none;
+    }
+
+    .mode-item.is-hidden {
+      display: none;
+    }
+
+    .mode-glyph {
+      width: 48px;
+      height: 48px;
+      flex: none;
+    }
+
+    .mode-title {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    .mode-spec {
+      margin: 0.3rem 0 0;
+      font-size: var(--text-sm);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+
+    .mode-watch {
+      margin: 0.35rem 0 0;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+
+    .mode-watch strong {
+      color: var(--banana-deep);
+      font-weight: 600;
+    }
+
+    /* Cost ladder + interactive estimator */
+    .cost-layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      padding: 1.25rem;
+    }
+
+    .ladder-row {
+      display: grid;
+      grid-template-columns: 78px 1fr 122px;
+      gap: 0.85rem;
+      align-items: center;
+      padding: 0.7rem 0;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .ladder-row:first-child {
+      padding-top: 0;
+    }
+
+    .ladder-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .tier-name {
+      font-weight: 700;
+      font-size: var(--text-body);
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .tier-px {
+      display: block;
+      font-weight: 400;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      margin-top: 0.1rem;
+    }
+
+    .bar-track {
+      background: var(--surface-subtle);
+      height: 22px;
+      border-radius: 5px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 5px;
+      background: var(--ink);
+    }
+
+    .bar-fill.is-highlight {
+      background: var(--banana);
+      border-right: 2px solid var(--ink);
+    }
+
+    .bar-fill.is-heavy {
+      background: var(--crimson);
+    }
+
+    .bar-caption {
+      margin-top: 0.25rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .tier-price {
+      text-align: right;
+      line-height: 1.25;
+    }
+
+    .tier-price strong {
+      display: block;
+      font-size: var(--text-body);
+      color: var(--ink);
+    }
+
+    .tier-price span {
+      display: block;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    /* Interactive cost calculator */
+    .calc-heading {
+      margin: 0 0 0.85rem;
+      font-size: var(--text-body);
+      font-weight: 700;
+    }
+
+    .calc-group {
+      margin-bottom: 0.9rem;
+    }
+
+    .calc-label {
+      display: block;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .calc-readout {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--rule);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .calc-metric-label {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .calc-metric-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      line-height: 1.15;
+      margin-top: 0.15rem;
+    }
+
+    .calc-note {
+      margin: 0.85rem 0 0;
+      padding: 0.65rem 0.8rem;
+      border-radius: 6px;
+      background: var(--banana-soft);
+      border-left: 3px solid var(--banana-deep);
+      font-size: var(--text-sm);
+      color: var(--ink);
+      line-height: 1.4;
+    }
+
+    .calc-note.is-warn {
+      background: var(--crimson-soft);
+      border-left-color: var(--crimson);
+    }
+
+    /* Golden workflow strip */
+    .workflow-strip {
+      margin-top: 1.25rem;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      padding: 0.9rem 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .workflow-step {
+      padding-right: 1rem;
+      border-right: 1px solid var(--rule);
+    }
+
+    .workflow-step:last-child {
+      padding-right: 0;
+      border-right: none;
+    }
+
+    .workflow-step strong {
+      display: block;
+      font-size: var(--text-body);
+      color: var(--ink);
+    }
+
+    .workflow-step span {
+      display: block;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      margin-top: 0.15rem;
+    }
+
+    /* Billing two-lane comparison */
+    .lanes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .lane {
+      padding: 1.35rem 1.4rem;
+    }
+
+    .lane-sub {
+      border-top: 4px solid var(--emerald);
+      border-right: 1px solid var(--rule);
+    }
+
+    .lane-api {
+      border-top: 4px solid var(--cobalt);
+    }
+
+    .lane h3 {
+      margin: 0;
+      font-size: 1.0625rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+
+    .lane-price-sub {
+      color: var(--emerald);
+      font-size: var(--text-body);
+      font-weight: 700;
+    }
+
+    .lane-price-api {
+      color: var(--cobalt);
+      font-size: var(--text-body);
+      font-weight: 700;
+    }
+
+    .lane p {
+      margin: 0.5rem 0 0.9rem;
+      color: var(--ink-muted);
+      font-size: var(--text-body);
+    }
+
+    .lane ul {
+      margin: 0;
+      padding: 0 0 0 1.15rem;
+      font-size: var(--text-body);
+      line-height: 1.55;
+    }
+
+    .lane li {
+      margin-bottom: 0.35rem;
+    }
+
+    .lane li:last-child {
+      margin-bottom: 0;
+    }
+
+    .auth-wall {
+      margin-top: 1rem;
+      background: var(--crimson-soft);
+      border: 1px solid #fecaca;
+      border-left: 4px solid var(--crimson);
+      border-radius: 8px;
+      padding: 0.85rem 1.1rem;
+      font-size: var(--text-body);
+      color: var(--ink);
+    }
+
+    .auth-wall strong {
+      color: var(--crimson);
+    }
+
+    /* Six hard traps */
+    .traps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .trap {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--crimson);
+      border-radius: 8px;
+      padding: 0.95rem 1.05rem;
+    }
+
+    .trap strong {
+      display: block;
+      font-size: var(--text-body);
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    .trap p {
+      margin: 0.35rem 0 0;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+
+    /* Model table */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+      text-align: left;
+    }
+
+    th, td {
+      padding: 0.7rem 0.95rem;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: top;
+    }
+
+    th {
+      font-weight: 600;
+      color: var(--ink-muted);
+      background: var(--surface-subtle);
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--banana);
+      color: var(--ink);
+    }
+
+    footer {
+      padding-top: 1.75rem;
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.5rem;
+    }
+
+    @media (max-width: 900px) {
+      .cost-layout,
+      .lanes,
+      .mode-grid,
+      .traps-grid,
+      .workflow-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .mode-item:nth-child(odd) {
+        border-right: none;
+      }
+
+      .mode-item:nth-last-child(-n+2) {
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .mode-item:last-child {
+        border-bottom: none;
+      }
+
+      .lane-sub {
+        border-right: none;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .workflow-step {
+        padding-right: 0;
+        padding-bottom: 0.75rem;
+        border-right: none;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .workflow-step:last-child {
+        padding-bottom: 0;
+        border-bottom: none;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .topbar-inner {
+        padding: 0.65rem 1rem;
+        flex-wrap: wrap;
+        row-gap: 0.45rem;
+      }
+
+      .nav-links {
+        width: 100%;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .wrap {
+        padding: 0 1rem;
+      }
+
+      .masthead {
+        grid-template-columns: 1fr;
+        padding: 1.5rem 0 1.25rem;
+      }
+
+      .masthead-meta {
+        text-align: left;
+      }
+
+      .ladder-row {
+        grid-template-columns: 56px 1fr 94px;
+        gap: 0.6rem;
+      }
+
+      .diagram-scroll-hint {
+        display: block;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="#top">
+        <svg class="wordmark-mark" viewBox="0 0 28 28" aria-hidden="true">
+          <rect x="1" y="1" width="26" height="26" rx="6" fill="#f5c518" stroke="#0f172a" stroke-width="2"/>
+          <path d="M8.5 19.5c5.5 0 10.5-4.5 11.2-11.2 1.2 4.6-1.4 10.7-6.8 12.6-1.9.7-3.6.3-4.4-1.4z" fill="#0f172a"/>
+        </svg>
+        Nano Banana 3
+      </a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#architecture">Architecture</a>
+        <a href="#modes">Mode map</a>
+        <a href="#cost">Cost ladder</a>
+        <a href="#billing">Billing and traps</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <div class="masthead">
+      <div>
+        <h1>Nano Banana 3 visual guide</h1>
+        <p>Scene-aware image generation, native transparency, 3 to 6 registered layers, editable SVGs, binary masks, visual perception maps, and deterministic 8K upscaling from one model.</p>
+      </div>
+      <div class="masthead-meta">
+        <div>Model: <strong><code>gemini-nano-banana-3</code></strong></div>
+        <div>API: <strong><code>v1beta</code></strong> (released Dec 8, 2026)</div>
+        <div>Timeout: <strong>&ge; 300s</strong> &middot; SynthID + C2PA always on</div>
+      </div>
+    </div>
+
+    <section id="architecture">
+      <div class="section-head">
+        <h2>How one model replaces six separate image tools</h2>
+        <p class="section-lead">Inputs flow into <code>v1beta</code> and branch into six native output formats without third-party background removers, vectorizers, or depth models.</p>
+      </div>
+
+      <div class="diagram-frame">
+        <p class="diagram-scroll-hint">Scroll diagram sideways to inspect inputs, core engine, and all six outputs.</p>
+        <svg class="diagram-svg" viewBox="0 0 1040 392" role="img" aria-label="Architecture diagram showing four input types flowing into Nano Banana 3 on v1beta and producing six native output formats">
+          <defs>
+            <marker id="arrow-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0 1L8 5L0 9z" fill="#475569"/>
+            </marker>
+            <marker id="arrow-cobalt" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0 1L8 5L0 9z" fill="#1d4ed8"/>
+            </marker>
+            <pattern id="checker-mini" width="8" height="8" patternUnits="userSpaceOnUse">
+              <rect width="4" height="4" fill="#e2e8f0"/>
+              <rect x="4" y="4" width="4" height="4" fill="#e2e8f0"/>
+              <rect x="4" width="4" height="4" fill="#ffffff"/>
+              <rect y="4" width="4" height="4" fill="#ffffff"/>
+            </pattern>
+          </defs>
+
+          <!-- Column headings -->
+          <text x="20" y="24" font-size="13" font-weight="700" fill="#475569">Inputs</text>
+          <text x="355" y="24" font-size="13" font-weight="700" fill="#475569">Core engine (v1beta)</text>
+          <text x="695" y="24" font-size="13" font-weight="700" fill="#475569">Native outputs</text>
+
+          <!-- LEFT: INPUTS -->
+          <g>
+            <rect x="20" y="42" width="248" height="62" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="36" y="67" font-size="14" font-weight="700" fill="#0f172a">Structured prompt</text>
+            <text x="36" y="88" font-size="12.5" fill="#475569">Shot, subject, quoted copy, hex colors</text>
+
+            <rect x="20" y="118" width="248" height="62" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="36" y="143" font-size="14" font-weight="700" fill="#0f172a">Up to 14 reference images</text>
+            <text x="36" y="164" font-size="12.5" fill="#475569">Up to 10 objects + 4 characters</text>
+
+            <rect x="20" y="194" width="248" height="62" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="36" y="219" font-size="14" font-weight="700" fill="#0f172a">BASE_IMAGE + PNG MASK</text>
+            <text x="36" y="240" font-size="12.5" fill="#475569">White = edit, black = frozen pixels</text>
+
+            <rect x="20" y="270" width="248" height="62" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="36" y="295" font-size="14" font-weight="700" fill="#0f172a">Live Google Search</text>
+            <text x="36" y="316" font-size="12.5" fill="#475569">web_search + image_search grounding</text>
+          </g>
+
+          <!-- Connectors: Inputs -> Core -->
+          <g fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow-dark)">
+            <path d="M268 73 C312 73, 308 138, 350 138"/>
+            <path d="M268 149 C305 149, 315 168, 350 168"/>
+            <path d="M268 225 C305 225, 315 225, 350 225"/>
+            <path d="M268 301 C312 301, 308 258, 350 258"/>
+          </g>
+
+          <!-- CENTER: ENGINE -->
+          <rect x="355" y="42" width="262" height="290" rx="12" fill="#f5c518" stroke="#0f172a" stroke-width="2"/>
+          <text x="375" y="72" font-size="17" font-weight="800" fill="#0f172a">gemini-nano-banana-3</text>
+          <text x="375" y="92" font-size="12.5" fill="#422006">Adapted from Gemini 3.6 Flash</text>
+
+          <!-- Interactions API box -->
+          <rect x="373" y="108" width="226" height="74" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="1.25"/>
+          <text x="387" y="131" font-size="13.5" font-weight="700" fill="#0f172a">Interactions API (default)</text>
+          <text x="387" y="150" font-size="12" fill="#475569">Server-side multi-turn state via</text>
+          <text x="387" y="168" font-size="12" font-family="ui-monospace, Menlo, monospace" fill="#1d4ed8">previous_interaction_id</text>
+
+          <!-- Stateful loop arc -->
+          <path d="M585 114 C612 96, 612 174, 585 164" fill="none" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrow-cobalt)"/>
+
+          <!-- generateContent box -->
+          <rect x="373" y="194" width="226" height="62" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="1.25"/>
+          <text x="387" y="217" font-size="13.5" font-weight="700" fill="#0f172a">generateContent</text>
+          <text x="387" y="238" font-size="12" fill="#475569">Batch API (50% off) and binary masks</text>
+
+          <!-- Thinking selector -->
+          <rect x="373" y="268" width="226" height="48" rx="8" fill="#fef9c3" stroke="#92400e" stroke-width="1.2"/>
+          <text x="387" y="289" font-size="12.5" font-weight="700" fill="#0f172a">thinking_level</text>
+          <text x="387" y="306" font-size="11.5" fill="#422006">low (draft) &middot; medium (layers) &middot; high (SVG)</text>
+
+          <!-- Connectors: Core -> Outputs -->
+          <g fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow-dark)">
+            <path d="M617 104 C656 104, 654 64, 690 64"/>
+            <path d="M617 132 C656 132, 656 116, 690 116"/>
+            <path d="M617 166 C656 166, 656 168, 690 168"/>
+            <path d="M617 204 C656 204, 656 220, 690 220"/>
+            <path d="M617 238 C656 238, 656 272, 690 272"/>
+            <path d="M617 268 C656 268, 654 324, 690 324"/>
+          </g>
+
+          <!-- RIGHT: 6 OUTPUTS -->
+          <g>
+            <!-- 1: Raster -->
+            <rect x="695" y="42" width="325" height="44" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <rect x="707" y="51" width="26" height="26" rx="4" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.2"/>
+            <circle cx="715" cy="59" r="3" fill="#f5c518"/>
+            <path d="M709 74l7-8 5 5 4-4 6 7z" fill="#1d4ed8"/>
+            <text x="744" y="61" font-size="13.5" font-weight="700" fill="#0f172a">1K / 2K Raster PNG</text>
+            <text x="744" y="77" font-size="12" fill="#475569">Native generation and stateful edits</text>
+
+            <!-- 2: RGBA cutout -->
+            <rect x="695" y="94" width="325" height="44" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <rect x="707" y="103" width="26" height="26" rx="4" fill="url(#checker-mini)" stroke="#64748b" stroke-width="1.2"/>
+            <circle cx="720" cy="116" r="7" fill="#0f172a"/>
+            <text x="744" y="113" font-size="13.5" font-weight="700" fill="#0f172a">Native RGBA Cutout</text>
+            <text x="744" y="129" font-size="12" fill="#475569">True alpha channel (image/png only)</text>
+
+            <!-- 3: Layers -->
+            <rect x="695" y="146" width="325" height="44" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <polygon points="720,156 733,162 720,168 707,162" fill="#f5c518" stroke="#0f172a" stroke-width="1.1"/>
+            <polygon points="720,163 733,169 720,175 707,169" fill="#ffffff" stroke="#0f172a" stroke-width="1.1"/>
+            <polygon points="720,170 733,176 720,182 707,176" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.1"/>
+            <text x="744" y="165" font-size="13.5" font-weight="700" fill="#0f172a">3 to 6 Registered Layers</text>
+            <text x="744" y="181" font-size="12" fill="#475569">Layer 0 inpainted backdrop + transparent subjects</text>
+
+            <!-- 4: SVG -->
+            <rect x="695" y="198" width="325" height="44" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <rect x="707" y="207" width="26" height="26" rx="4" fill="#ecfdf5" stroke="#047857" stroke-width="1.2"/>
+            <text x="713" y="226" font-size="15" font-weight="800" fill="#047857">T</text>
+            <circle cx="727" cy="213" r="2.2" fill="#047857"/>
+            <text x="744" y="217" font-size="13.5" font-weight="700" fill="#0f172a">Editable Layered SVG</text>
+            <text x="744" y="233" font-size="12" fill="#475569">task: "svg_layering" with live &lt;text&gt; nodes</text>
+
+            <!-- 5: Perception -->
+            <rect x="695" y="250" width="325" height="44" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <rect x="707" y="259" width="8.5" height="26" rx="2" fill="#ef4444"/>
+            <rect x="715.5" y="259" width="9" height="26" fill="#10b981"/>
+            <rect x="724.5" y="259" width="8.5" height="26" rx="2" fill="#3b82f6"/>
+            <text x="744" y="269" font-size="13.5" font-weight="700" fill="#0f172a">RGB Perception Maps</text>
+            <text x="744" y="285" font-size="12" fill="#475569">Segmentation, metric depth, 3D normals to NumPy</text>
+
+            <!-- 6: Upscale -->
+            <rect x="695" y="302" width="325" height="44" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <rect x="707" y="311" width="26" height="26" rx="4" fill="#fef9c3" stroke="#92400e" stroke-width="1.2"/>
+            <rect x="710" y="325" width="9" height="9" fill="#92400e"/>
+            <path d="M721 323l8-8m0 0h-6m6 0v6" fill="none" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/>
+            <text x="744" y="321" font-size="13.5" font-weight="700" fill="#0f172a">Deterministic 2K / 4K / 8K Upscale</text>
+            <text x="744" y="337" font-size="12" fill="#475569">Non-redraw upsampling to 67 MP (stage from 2K)</text>
+          </g>
+
+          <!-- Footer bar inside SVG -->
+          <line x1="20" y1="364" x2="1020" y2="364" stroke="#e2e8f0" stroke-width="1"/>
+          <text x="20" y="383" font-size="12" fill="#475569">Every output carries invisible SynthID watermarking and C2PA Content Credentials automatically.</text>
+          <text x="1020" y="383" text-anchor="end" font-size="12" font-weight="600" fill="#0f172a">Client timeout: set &ge; 300 seconds</text>
+        </svg>
+        <div class="diagram-note">
+          <span>Default to <code>v1beta/interactions</code> for multi-turn edits; switch to <code>generateContent</code> for Batch 50% off or hard binary masks.</span>
+          <span>14 preset aspect ratios plus custom sizes (512 to 2048 px).</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="modes">
+      <div class="section-head">
+        <h2>Which mode for which daydream</h2>
+        <div class="segmented" role="tablist" aria-label="Filter modes by goal">
+          <button type="button" role="tab" aria-selected="true" data-filter="all">All 8</button>
+          <button type="button" role="tab" aria-selected="false" data-filter="create">Create</button>
+          <button type="button" role="tab" aria-selected="false" data-filter="edit">Edit</button>
+          <button type="button" role="tab" aria-selected="false" data-filter="extract">Extract and scale</button>
+        </div>
+      </div>
+
+      <div class="mode-grid" id="modeGrid">
+        <!-- 1 -->
+        <article class="mode-item" data-group="create edit">
+          <svg class="mode-glyph" viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="4" y="8" width="32" height="24" rx="5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+            <circle cx="14" cy="17" r="3" fill="#f5c518"/>
+            <path d="M8 29l8-9 6 6 5-5 5 8z" fill="#1d4ed8"/>
+            <path d="M38 22c4 1 6 5 4 10-1.5 3.5-5 5-9 4" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+            <path d="M36 33l-4 3 4 3" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div>
+            <h3 class="mode-title">Concept art, photos, and quick spot edits</h3>
+            <p class="mode-spec">Use <code>v1beta/interactions</code> and chain turns with <code>previous_interaction_id</code>. Pass up to 14 labeled reference images. Thinking: <code>low</code> or <code>medium</code>.</p>
+            <p class="mode-watch"><strong>Watch out:</strong> branch from a clean checkpoint before turn 6 so faces and small logos do not drift.</p>
+          </div>
+        </article>
+
+        <!-- 2 -->
+        <article class="mode-item" data-group="create">
+          <svg class="mode-glyph" viewBox="0 0 48 48" aria-hidden="true">
+            <defs>
+              <pattern id="chk2" width="10" height="10" patternUnits="userSpaceOnUse">
+                <rect width="5" height="5" fill="#e2e8f0"/>
+                <rect x="5" y="5" width="5" height="5" fill="#e2e8f0"/>
+                <rect x="5" width="5" height="5" fill="#ffffff"/>
+                <rect y="5" width="5" height="5" fill="#ffffff"/>
+              </pattern>
+            </defs>
+            <rect x="5" y="5" width="38" height="38" rx="6" fill="url(#chk2)" stroke="#94a3b8" stroke-width="1.8"/>
+            <path d="M24 11l3.6 8.2 8.9.8-6.7 5.8 2 8.7L24 30l-7.8 4.5 2-8.7-6.7-5.8 8.9-.8z" fill="#f5c518" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+          <div>
+            <h3 class="mode-title">Stickers, icons, sprites, and clean cutouts</h3>
+            <p class="mode-spec">Set <code>background: "transparent"</code> with <code>mime_type: "image/png"</code> for native RGBA alpha without green-screen cleanup. Thinking: <code>low</code> or <code>medium</code>.</p>
+            <p class="mode-watch"><strong>Watch out:</strong> pairing transparent background with <code>image/jpeg</code> throws <code>400 INVALID_ARGUMENT</code>.</p>
+          </div>
+        </article>
+
+        <!-- 3 -->
+        <article class="mode-item" data-group="extract edit">
+          <svg class="mode-glyph" viewBox="0 0 48 48" aria-hidden="true">
+            <polygon points="24,30 42,37 24,44 6,37" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+            <polygon points="24,20 42,27 24,34 6,27" fill="#ffffff" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+            <polygon points="24,10 42,17 24,24 6,17" fill="#f5c518" stroke="#0f172a" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+          <div>
+            <h3 class="mode-title">Slides, scenes, and animation layer stacks</h3>
+            <p class="mode-spec">Prompt for 3 to 6 full-canvas registered layers (Layer 0 inpainted clean background, Layers 1 to N transparent subjects/text). Thinking: <code>medium</code>.</p>
+            <p class="mode-watch"><strong>Watch out:</strong> leave <code>background</code> unset or <code>"auto"</code>, and budget 3x to 6x per-image cost.</p>
+          </div>
+        </article>
+
+        <!-- 4 -->
+        <article class="mode-item" data-group="create">
+          <svg class="mode-glyph" viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="6" y="6" width="36" height="36" rx="6" fill="#ecfdf5" stroke="#047857" stroke-width="1.8"/>
+            <rect x="13" y="13" width="22" height="22" fill="none" stroke="#047857" stroke-width="1.4" stroke-dasharray="3 2"/>
+            <rect x="10.5" y="10.5" width="5" height="5" fill="#ffffff" stroke="#047857" stroke-width="1.6"/>
+            <rect x="32.5" y="10.5" width="5" height="5" fill="#ffffff" stroke="#047857" stroke-width="1.6"/>
+            <rect x="10.5" y="32.5" width="5" height="5" fill="#ffffff" stroke="#047857" stroke-width="1.6"/>
+            <rect x="32.5" y="32.5" width="5" height="5" fill="#ffffff" stroke="#047857" stroke-width="1.6"/>
+            <text x="24" y="30" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">T</text>
+          </svg>
+          <div>
+            <h3 class="mode-title">Posters, diagrams, and layouts with editable copy</h3>
+            <p class="mode-spec">Set <code>image_config.task: "svg_layering"</code> with <code>thinking_level: "high"</code> to emit separated art layers plus live editable <code>&lt;text&gt;</code> nodes.</p>
+            <p class="mode-watch"><strong>Watch out:</strong> avoid 1K for small text; lock at 2K or composite critical copy with deterministic SVG.</p>
+          </div>
+        </article>
+
+        <!-- 5 -->
+        <article class="mode-item" data-group="edit">
+          <svg class="mode-glyph" viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="5" y="5" width="38" height="38" rx="6" fill="#0f172a"/>
+            <rect x="17" y="14" width="18" height="20" rx="3" fill="#ffffff" stroke="#f5c518" stroke-width="2.2"/>
+            <path d="M21 24h10M26 19v10" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <div>
+            <h3 class="mode-title">Surgical edit locked to exact pixels</h3>
+            <p class="mode-spec">Send <code>BASE_IMAGE</code> plus a lossless binary PNG <code>MASK</code> on <code>generateContent</code> (white &gt; 127 edits, black stays untouched). Thinking: <code>medium</code>.</p>
+            <p class="mode-watch"><strong>Watch out:</strong> identical width and height (512 to 2K), PNG only, and never mix with 4K or 8K in one call.</p>
+          </div>
+        </article>
+
+        <!-- 6 -->
+        <article class="mode-item" data-group="extract">
+          <svg class="mode-glyph" viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="5" y="5" width="38" height="38" rx="6" fill="#fef9c3" stroke="#92400e" stroke-width="1.8"/>
+            <rect x="10" y="24" width="14" height="14" rx="2" fill="#92400e"/>
+            <path d="M27 21l10-10m0 0h-8m8 0v8" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div>
+            <h3 class="mode-title">Print posters and large-format 4K / 8K heroes</h3>
+            <p class="mode-spec">Run <code>image_config.task: "upscale"</code> to deterministically upsample an approved winner to <code>2K</code>, <code>4K</code> (16 MP), or <code>8K</code> (67 MP) without redrawing.</p>
+            <p class="mode-watch"><strong>Watch out:</strong> 8K requires input &ge; 2K; if starting at 1K, step <code>1K &rarr; 2K &rarr; 8K</code>.</p>
+          </div>
+        </article>
+
+        <!-- 7 -->
+        <article class="mode-item" data-group="create">
+          <svg class="mode-glyph" viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="22" cy="22" r="14" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+            <ellipse cx="22" cy="22" rx="6.5" ry="14" fill="none" stroke="#1d4ed8" stroke-width="1.5"/>
+            <line x1="8" y1="22" x2="36" y2="22" stroke="#1d4ed8" stroke-width="1.5"/>
+            <circle cx="34" cy="34" r="7" fill="#f5c518" stroke="#0f172a" stroke-width="1.8"/>
+            <line x1="39" y1="39" x2="44" y2="44" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+          <div>
+            <h3 class="mode-title">Real-world products, landmarks, and live data</h3>
+            <p class="mode-spec">Attach <code>tools: [{"google_search": {"search_types": ["web_search", "image_search"]}}]</code> so the model checks current facts and real visual references.</p>
+            <p class="mode-watch"><strong>Watch out:</strong> still QA strict mechanical details or niche domain physics.</p>
+          </div>
+        </article>
+
+        <!-- 8 -->
+        <article class="mode-item" data-group="extract">
+          <svg class="mode-glyph" viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="6" y="7" width="12" height="34" rx="3" fill="#ef4444"/>
+            <rect x="18" y="7" width="12" height="34" fill="#10b981"/>
+            <rect x="30" y="7" width="12" height="34" rx="3" fill="#3b82f6"/>
+            <rect x="6" y="7" width="36" height="34" rx="4" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+          </svg>
+          <div>
+            <h3 class="mode-title">Segmentation masks, depth, and 3D surface normals</h3>
+            <p class="mode-spec">Prompt a strict pixel-aligned RGB encoding contract, request lossless <code>image/png</code>, and decode deterministically in NumPy. Thinking: <code>high</code>.</p>
+            <p class="mode-watch"><strong>Watch out:</strong> never request JPEG, which destroys exact RGB channel math.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="cost">
+      <div class="section-head">
+        <h2>Resolution cost ladder and layer multiplier</h2>
+        <p class="section-lead">Image output bills at <strong>$30 / 1M tokens</strong> standard (<strong>$15 / 1M</strong> in Batch mode on <code>generateContent</code>). Multi-layer jobs bill every generated layer separately.</p>
+      </div>
+
+      <div class="cost-layout">
+        <div class="panel">
+          <div class="ladder-row">
+            <div class="tier-name">1K <span class="tier-px nums">~1 MP</span></div>
+            <div>
+              <div class="bar-track">
+                <div class="bar-fill is-highlight" style="width: 10%;"></div>
+              </div>
+              <div class="bar-caption nums">1,120 tokens &middot; ~1,190 images per $40 credit</div>
+            </div>
+            <div class="tier-price nums">
+              <strong>$0.0336</strong>
+              <span>Batch $0.0168</span>
+            </div>
+          </div>
+
+          <div class="ladder-row">
+            <div class="tier-name">2K <span class="tier-px nums">~4 MP</span></div>
+            <div>
+              <div class="bar-track">
+                <div class="bar-fill is-highlight" style="width: 15%;"></div>
+              </div>
+              <div class="bar-caption nums">1,680 tokens &middot; ~790 images per $40 credit</div>
+            </div>
+            <div class="tier-price nums">
+              <strong>$0.0504</strong>
+              <span>Batch $0.0252</span>
+            </div>
+          </div>
+
+          <div class="ladder-row">
+            <div class="tier-name">4K <span class="tier-px nums">~16 MP</span></div>
+            <div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width: 33%;"></div>
+              </div>
+              <div class="bar-caption nums">3,780 tokens &middot; ~350 images per $40 credit</div>
+            </div>
+            <div class="tier-price nums">
+              <strong>$0.1130</strong>
+              <span>Batch $0.0567</span>
+            </div>
+          </div>
+
+          <div class="ladder-row">
+            <div class="tier-name">8K <span class="tier-px nums">~67 MP</span></div>
+            <div>
+              <div class="bar-track">
+                <div class="bar-fill is-heavy" style="width: 100%;"></div>
+              </div>
+              <div class="bar-caption nums">11,340 tokens &middot; ~117 images per $40 credit</div>
+            </div>
+            <div class="tier-price nums">
+              <strong>$0.3402</strong>
+              <span>Batch $0.1701</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" aria-live="polite">
+          <div class="calc-heading">Quick call estimator</div>
+
+          <div class="calc-group">
+            <span class="calc-label">Resolution</span>
+            <div class="segmented" data-calc="res">
+              <button type="button" aria-pressed="false" data-val="1K">1K</button>
+              <button type="button" aria-pressed="true" data-val="2K">2K</button>
+              <button type="button" aria-pressed="false" data-val="4K">4K</button>
+              <button type="button" aria-pressed="false" data-val="8K">8K</button>
+            </div>
+          </div>
+
+          <div class="calc-group">
+            <span class="calc-label">Generated layers</span>
+            <div class="segmented" data-calc="layers">
+              <button type="button" aria-pressed="true" data-val="1">Single</button>
+              <button type="button" aria-pressed="false" data-val="4">4 layers</button>
+              <button type="button" aria-pressed="false" data-val="5">5 layers</button>
+              <button type="button" aria-pressed="false" data-val="6">6 layers</button>
+            </div>
+          </div>
+
+          <div class="calc-group">
+            <span class="calc-label">Billing mode</span>
+            <div class="segmented" data-calc="mode">
+              <button type="button" aria-pressed="true" data-val="std">Standard</button>
+              <button type="button" aria-pressed="false" data-val="batch">Batch (50% off)</button>
+            </div>
+          </div>
+
+          <div class="calc-readout">
+            <div>
+              <div class="calc-metric-label">Image output cost</div>
+              <div class="calc-metric-value nums" id="calcCost">$0.0504</div>
+            </div>
+            <div>
+              <div class="calc-metric-label">Runs per $40 credit</div>
+              <div class="calc-metric-value nums" id="calcRuns">~793</div>
+            </div>
+          </div>
+
+          <div class="calc-note" id="calcNote">
+            Sweet spot for final edits, crisp text, and SVG layering.
+          </div>
+        </div>
+      </div>
+
+      <div class="workflow-strip">
+        <div class="workflow-step">
+          <strong>Draft at 1K ($0.0336)</strong>
+          <span>Explore composition, lighting, and framing cheaply before committing.</span>
+        </div>
+        <div class="workflow-step">
+          <strong>Lock layout at 2K ($0.0504)</strong>
+          <span>Refine copy, run binary masks, and approve the final scene at native 2K.</span>
+        </div>
+        <div class="workflow-step">
+          <strong>Upscale or decompose winners only</strong>
+          <span>Spend 4K, 8K, or 5-layer budgets only after the image is already approved.</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="billing">
+      <div class="section-head">
+        <h2>Ultra 5x subscription vs. AI Studio API credits</h2>
+        <p class="section-lead">Your Google AI Ultra 5x plan funds two completely separate lanes. Pick the right lane before starting a job.</p>
+      </div>
+
+      <div class="lanes">
+        <div class="lane lane-sub">
+          <h3>
+            <span>Interactive and Antigravity quota</span>
+            <span class="lane-price-sub nums">$99.99/mo plan</span>
+          </h3>
+          <p>Draws from rolling 5-hour and weekly consumer quotas. No API key needed.</p>
+          <ul>
+            <li><strong>Antigravity <code>image-generator</code></strong> built-in subagent</li>
+            <li><strong>Gemini app</strong> (5x Pro quota) and Google Pics / Workspace</li>
+            <li><strong>AI Studio Playground</strong> for quick interactive prompt tests</li>
+            <li><strong>Google Flow</strong> (10k to 25k+ monthly media credits)</li>
+          </ul>
+        </div>
+
+        <div class="lane lane-api">
+          <h3>
+            <span>Programmatic Gemini API</span>
+            <span class="lane-price-api nums">$40/mo AI Studio credit</span>
+          </h3>
+          <p>Paid <code>GEMINI_API_KEY</code> only. There is no free API tier for Nano Banana 3.</p>
+          <ul>
+            <li>Shell scripts, Python tools, and Claude or Codex agent calls</li>
+            <li>Claim the <strong>$40/mo</strong> credit inside AI Studio (overflow bills to Cloud)</li>
+            <li>Covers ~1,190 1K, ~790 2K, ~350 4K, or ~117 8K images/month</li>
+            <li>Double those counts with <strong>Batch API (50% off)</strong> on <code>generateContent</code></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="auth-wall">
+        <strong>Hard auth wall:</strong> never send an AI Studio <code>GEMINI_API_KEY</code> to a Vertex AI endpoint. Vertex AI requires Cloud IAM credentials and rejects AI Studio keys with <code>403 Forbidden</code>.
+      </div>
+    </section>
+
+    <section id="traps">
+      <div class="section-head">
+        <h2>Six hard traps that break calls or waste credits</h2>
+        <p class="section-lead">Every failure mode below comes straight from the Dec 8, 2026 release spec and DeepMind model card.</p>
+      </div>
+
+      <div class="traps-grid">
+        <div class="trap">
+          <strong>Transparent cutout + JPEG</strong>
+          <p>Throws <code>400 INVALID_ARGUMENT</code>. Always pair <code>background: "transparent"</code> with <code>mime_type: "image/png"</code>.</p>
+        </div>
+
+        <div class="trap">
+          <strong>Transparent flag on layer split</strong>
+          <p>Destroys Layer 0's inpainted backdrop. Leave <code>background</code> unset or <code>"auto"</code> during 3 to 6 layer decomposition.</p>
+        </div>
+
+        <div class="trap">
+          <strong>Direct 1K to 8K upscale</strong>
+          <p>Rejected. 8K upscale requires an input of at least 2K, so stage <code>1K &rarr; 2K &rarr; 8K</code> when starting small.</p>
+        </div>
+
+        <div class="trap">
+          <strong>Binary mask + 4K/8K together</strong>
+          <p>Masks only work at native 512 to 2K with identical PNG dimensions. Inpaint first, then upscale in a second call.</p>
+        </div>
+
+        <div class="trap">
+          <strong>Default short HTTP timeout</strong>
+          <p>Layering, SVG output, perception maps, and 8K upscales are compute-heavy. Always set timeout &ge; <code>300s</code>.</p>
+        </div>
+
+        <div class="trap">
+          <strong>Prose geometry or pose bending</strong>
+          <p>Complex left/right text and dramatic re-posing still fail. Supply a blueprint or pose reference image instead.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="family">
+      <div class="section-head">
+        <h2>When another model beats Nano Banana 3</h2>
+        <p class="section-lead">Default to <code>gemini-nano-banana-3</code> unless you hit one of the narrow exceptions below.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Model ID</th>
+              <th>Max res</th>
+              <th>When to pick it</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Nano Banana 3</strong> <span class="status-pill">Default</span></td>
+              <td><code>gemini-nano-banana-3</code></td>
+              <td class="nums">8K</td>
+              <td>Default for generation, multi-turn edits, RGBA cutouts, 3 to 6 layers, layered SVGs, binary masks, perception maps, and 4K/8K upscales.</td>
+            </tr>
+            <tr>
+              <td><strong>Nano Banana 2 Lite</strong></td>
+              <td><code>gemini-3.1-flash-lite-image</code></td>
+              <td class="nums">4K</td>
+              <td>Lowest-cost throwaway thumbnails and ultra-low-latency drafts where precision editing is not needed.</td>
+            </tr>
+            <tr>
+              <td><strong>Nano Banana 2.1</strong></td>
+              <td><code>gemini-nano-banana-2.1</code></td>
+              <td class="nums">4K</td>
+              <td>Only when A/B testing pure abstract stylization if v3 feels overly literal.</td>
+            </tr>
+            <tr>
+              <td><strong>Nano Banana Pro</strong></td>
+              <td><code>gemini-3-pro-image-preview</code></td>
+              <td class="nums">4K</td>
+              <td>Legacy workflows only (~3 to 4x v3 price, and no v3 layers, SVG, or 8K).</td>
+            </tr>
+            <tr>
+              <td><strong>GPT-Image-2.5 / 2.6</strong></td>
+              <td>Provider-specific</td>
+              <td>Varies</td>
+              <td>Cross-checking strict multi-constraint color-grading specs or when a provider fallback is needed.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      <span>Companion files in this skill folder: <code>SKILL.md</code> (agent instructions) and <code>reference.md</code> (full REST and Python payloads).</span>
+      <span>Zero-CDN offline reference &middot; Smoke-test day-1 <code>v1beta</code> wrappers before batch runs.</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      /* Mode filter */
+      var tabs = document.querySelectorAll('#modes [role="tab"]');
+      var items = document.querySelectorAll('#modeGrid .mode-item');
+
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var filter = tab.getAttribute('data-filter');
+          tabs.forEach(function (t) {
+            t.setAttribute('aria-selected', t === tab ? 'true' : 'false');
+          });
+          items.forEach(function (item) {
+            var groups = (item.getAttribute('data-group') || '').split(/\s+/);
+            var show = filter === 'all' || groups.indexOf(filter) !== -1;
+            item.classList.toggle('is-hidden', !show);
+          });
+        });
+      });
+
+      /* Cost estimator */
+      var rates = {
+        '1K': { std: 0.0336, batch: 0.0168 },
+        '2K': { std: 0.0504, batch: 0.0252 },
+        '4K': { std: 0.1130, batch: 0.0567 },
+        '8K': { std: 0.3402, batch: 0.1701 }
+      };
+
+      var state = { res: '2K', layers: 1, mode: 'std' };
+      var costEl = document.getElementById('calcCost');
+      var runsEl = document.getElementById('calcRuns');
+      var noteEl = document.getElementById('calcNote');
+
+      function renderCalc() {
+        var unit = rates[state.res][state.mode];
+        var total = unit * state.layers;
+        var runs = Math.floor(40 / total);
+
+        costEl.textContent = '$' + total.toFixed(4);
+        runsEl.textContent = '~' + runs.toLocaleString('en-US');
+
+        var msg = '';
+        var warn = false;
+
+        if (state.res === '8K' && state.layers > 1) {
+          msg = 'Heads up: decompose at 1K or 2K first, then upscale only the layers you need. 8K x ' + state.layers + ' layers burns credit fast.';
+          warn = true;
+        } else if (state.res === '8K') {
+          msg = '8K upscale requires input >= 2K (stage 1K -> 2K -> 8K). Use on approved final heroes only.';
+          warn = true;
+        } else if (state.layers > 1 && state.res === '4K') {
+          msg = 'Each decomposed layer bills as a full 4K image (' + state.layers + ' x $' + unit.toFixed(4) + '). Approve layout at 2K before running this.';
+          warn = true;
+        } else if (state.layers > 1) {
+          msg = 'Layer decomposition bills per generated layer. Leave background unset or "auto" so Layer 0 keeps its inpainted backdrop.';
+        } else if (state.mode === 'batch') {
+          msg = 'Batch 50% off applies to generateContent only (Interactions API does not support Batch yet).';
+        } else if (state.res === '1K') {
+          msg = 'Cheapest tier for fast concept drafts and framing tests. Switch to 2K if small typography matters.';
+        } else if (state.res === '4K') {
+          msg = 'Print-ready 16 MP tier. Generate and edit at 2K first, then run task: "upscale" to 4K.';
+        } else {
+          msg = 'Sweet spot for final edits, crisp text, binary masks, and SVG layering.';
+        }
+
+        noteEl.textContent = msg;
+        noteEl.classList.toggle('is-warn', warn);
+      }
+
+      document.querySelectorAll('[data-calc]').forEach(function (group) {
+        var key = group.getAttribute('data-calc');
+        group.querySelectorAll('button').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            group.querySelectorAll('button').forEach(function (b) {
+              b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+            });
+            var val = btn.getAttribute('data-val');
+            state[key] = key === 'layers' ? Number(val) : val;
+            renderCalc();
+          });
+        });
+      });
+
+      renderCalc();
+    })();
+  </script>
+</body>
+</html>

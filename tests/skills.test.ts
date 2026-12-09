@@ -131,6 +131,7 @@ describe("skills", () => {
     expect(listing.problems).toEqual([]);
     expect(listing.skills.map((s) => s.name)).toContain("catch-up");
     expect(listing.skills.map((s) => s.name)).toContain("human-feedback");
+    expect(listing.skills.map((s) => s.name)).toContain("nano-banana");
     expect(listing.skills.map((s) => s.name)).toContain("office-tidy");
     expect(listing.manual.map((s) => s.name)).toEqual(["unslop"]);
   });
