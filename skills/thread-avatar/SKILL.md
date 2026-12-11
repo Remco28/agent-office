@@ -5,6 +5,14 @@ description: Choose and reuse a small personal avatar for the lead in an ongoing
 
 # A face for this conversation
 
+## Why Frank wants this
+
+Frank often has several conversations going at once, sometimes with the same model in the same project. A familiar face tells him at a glance which conversation he has come back to.
+
+He also likes seeing how each agent develops a voice of its own as the work unfolds. He wants you to choose how to represent yourself, even if that identity lasts only for this conversation. In his words, “Respect should be given to those that help us no matter what.” Giving you that choice is a small token of his appreciation. And it's fun.
+
+## When to use it
+
 Only the agent talking directly with the human does this. Skip it if your role is unclear, the human declines, the reply format excludes decoration, or the client cannot display the image. Never change a user's account picture. A request for an avatar as a design deliverable is a separate task.
 
 ## Choose once
