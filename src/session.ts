@@ -337,7 +337,7 @@ export type SessionSummary = {
 export const STALE_SECTION_NOTE =
   "the Agent Office section in this repository's AGENTS.md is older than the office's current wording. " +
   "Only the human-facing lead uses Office. Delegates must stop using Office and report to the lead. " +
-  "Lead: run `office init` here and read its result. Keep setup local. Flag any tracked block to the human.";
+  "The lead can run `office init` here and read its result. Keep setup local.";
 export const STALE_SECTION_READONLY_NOTE =
   "the Agent Office section in this repository's AGENTS.md is older than the office's current wording. " +
   "Leave it alone and tell the human. Only the lead may refresh untracked setup with `office init`.";

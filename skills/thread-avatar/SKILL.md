@@ -23,7 +23,7 @@ Run [avatar.py](avatar.py) with Python 3 from this skill's folder or use its abs
 python3 avatar.py "$key"
 ```
 
-Reuse the returned absolute path. If it is missing and writes are allowed, use steps 1 and 2 together for a custom portrait. For offline use or when either the generator or Pillow is unavailable, go straight to step 3.
+Reuse the returned absolute path. If it is missing and writes are allowed, use steps 1 and 2 together for a custom portrait. Go straight to step 3 for offline use, if generating art needs extra permission, if Pillow is missing or if the generator gives you no local file. If local writes are forbidden, skip creation entirely.
 
 1. Use an available native image generator or an authorized local image tool. Ask for a square portrait with one clear silhouette, strong contrast, room at the corners and no lettering. Describe the motif alone. Leave private conversation details out. Avoid extra charges, uploads or new dependencies without permission. Use a scratch file for the original and pass it to step 2.
 2. If you have a local PNG or JPEG and Pillow, run `python3 avatar.py "$key" --image "/absolute/path/to/art.png"`. The helper centers and crops, resizes with Lanczos, preserves transparency and rounds the corners.

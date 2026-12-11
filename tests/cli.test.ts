@@ -123,6 +123,7 @@ describe("CLI and daemon integration", () => {
       expect(lastStderr).toContain("flag it to the human");
     }
     expect((await cli(["peek", "--project", "/p/elsewhere"], {}, repo)).section_note).toBeNull();
+    expect(await cli(["peek", "--text"], {}, repo)).toContain("Git tracks");
     expect(readFileSync(path, "utf8")).toBe(legacy);
   });
 
