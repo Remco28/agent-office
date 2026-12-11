@@ -211,7 +211,7 @@ describe("CLI and daemon integration", () => {
   });
 
   test("a read's project is its --project or OFFICE_PROJECT, never its session's", async () => {
-    for (const args of [["context"], ["search", "notes"], ["work"]]) {
+    for (const args of [["context"], ["context", "--task", "notes"], ["search", "notes"], ["work"]]) {
       // test-1111 began on /p/alpha, but a read that names no project, outside
       // any repository, has none
       const bare = await cli([...args, "--by", "test-1111"]);
@@ -230,8 +230,20 @@ describe("CLI and daemon integration", () => {
     }
   });
 
+  test("task mode requires a problem, leaves skills to broad search and shows provenance", async () => {
+    const project = ["--project", "/p/alpha", "--by", "test-1111"];
+    await expect(cli(["context", "--task", "   ", ...project])).rejects.toThrow(/usage: office context/);
+    await cli(["remember", "Keep the interface polished with --global.", ...project]);
+    const task = await cli(["context", "--task", "beautiful", ...project]);
+    expect(task.skill_hits).toBeUndefined();
+    expect(task.hits).toMatchObject([{ author: "test-1111", via: "vector", scope: "project" }]);
+    const text = await cli(["context", "--text", ...project, "--task", "--", "--global"]);
+    expect(text).toContain("by test-1111 [project, identifier]");
+    expect((await cli(["context", "beautiful", ...project])).skill_hits).toHaveLength(1);
+  });
+
   test("anonymous and unknown callers cannot borrow named sessions", async () => {
-    for (const args of [["context"], ["search", "notes"], ["work"]]) {
+    for (const args of [["context"], ["context", "--task", "notes"], ["search", "notes"], ["work"]]) {
       for (const identity of [[], ["--by", "unknown-3333"]]) {
         const result = await cli([...args, ...identity]);
         expect(result.project).toBeNull();

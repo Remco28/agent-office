@@ -25,6 +25,8 @@ describe("office init and git/worktree project detection", () => {
     const manual = buildOfficeSection("demo");
     expect(manual).toContain("Skip setup, check-in, reads and writes");
     expect(manual).toContain("Never stage or commit");
+    expect(manual).toContain("office context --task");
+    expect(manual).toContain("when it applies, what to do and why");
     expect(manual).not.toContain("one narrow task");
   });
 

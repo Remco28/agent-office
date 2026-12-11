@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { clampLimit, dumpTags, parseTags, SCOPE_GLOBAL, SCOPE_PROJECT, type MemoryRow } from "./db";
 import { dot, packing, unpacking, type Embedder } from "./embed";
+import { compactTask, identifiers } from "./task";
 import { minSimilarity } from "./paths";
 import { scopeProjects, normalizeProject, scopeClause } from "./scope";
 
@@ -397,6 +398,32 @@ export async function searchDetailed(
   limit = 8,
   opts: SearchOptions = {},
 ): Promise<SearchResult> {
+  const { result } = await rankMemories(db, embedder, query, limit, opts);
+  return result;
+}
+
+export async function taskContext(
+  db: Database,
+  embedder: Embedder | null,
+  query: string,
+  limit = 3,
+  opts: SearchOptions = {},
+) {
+  if (!query.trim()) throw new Error("task description required");
+  // Leave room for filtering, duplicates and complete notes that do not fit.
+  const { result, literals, embedded } = await rankMemories(db, embedder, query, 50, opts, identifiers(query));
+  return compactTask(result, limit, literals, embedded);
+}
+
+async function rankMemories(
+  db: Database,
+  embedder: Embedder | null,
+  query: string,
+  limit: number,
+  opts: SearchOptions,
+  names?: Set<string>,
+) {
+  const literals = new Set<number>();
   const q = query.trim();
   const cap = clampLimit(limit, 8, 50);
   const project = opts.project ? normalizeProject(opts.project) : null;
@@ -407,7 +434,7 @@ export async function searchDetailed(
 
   if (!q) {
     const recent = listMemoriesInScope(db, cap, project);
-    return {
+    const result: SearchResult = {
       ...base,
       hits: recent.map((memory, index) => ({
         ...memory,
@@ -416,6 +443,7 @@ export async function searchDetailed(
         via: "recent",
       })),
     };
+    return { result, literals, embedded: 0 };
   }
 
   const fts = ftsRank(db, q, cap * 3, scopeFragment(db, project));
@@ -445,7 +473,17 @@ export async function searchDetailed(
   }
   const keptVec = vec.filter((id) => meaning.has(id));
   const scores = rrf([fts, keptVec].filter((ranking) => ranking.length));
-  if (!scores.size) return { ...base, hits: [] };
+  // Literal identifiers can consist entirely of stop words, or be pushed
+  // out of the candidate list by a common component of a file name.
+  if (names?.size) {
+    const { sql, params } = scopeFragment(db, project);
+    const rows = db.query(`SELECT id, content FROM memories WHERE 1=1${sql}`);
+    for (const row of rows.iterate(...params) as Iterable<{ id: number; content: string }>) {
+      if (![...identifiers(row.content)].some(name => names.has(name))) continue;
+      literals.add(row.id);
+      scores.set(row.id, 1 + (scores.get(row.id) ?? 0));
+    }
+  }
 
   const ordered = [...scores.entries()].sort((a, b) => b[1] - a[1]).slice(0, cap);
   const rows = loadByIds(db, ordered.map(([id]) => id));
@@ -464,7 +502,7 @@ export async function searchDetailed(
       via: word && meaningHit ? "fts+vector" : word ? "fts" : "vector",
     });
   }
-  return { ...base, hits };
+  return { result: { ...base, hits }, literals, embedded: sims.size };
 }
 
 export async function search(

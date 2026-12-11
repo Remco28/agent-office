@@ -17,7 +17,7 @@ Coding agents start with no memory. Providers rarely let a session survive, and 
 
 The folder tells the office which project to use. Worktrees share the project's records on this machine. A new worktree has its own files and does not inherit untracked setup. A lead can use the CLI there directly. For another repository, start a new lead there.
 
-That is also how a human stops repeating themselves. Describe a tool or a convention once, here, and no later agent has to be told again. Agents write the record for the next agent, not for you. It keeps what you told one session after that session ends.
+Agents write the record for the next agent. A saved decision can outlive a session by months. Finding it depends on what the agent saved and how the next lead searches.
 
 Memory is per machine. A different install has different tools, and the store does not sync. To fork it on purpose, see [Copying the store](#copying-the-store).
 
@@ -130,9 +130,27 @@ If rules and setup share a file, or setup is already tracked, show the human bef
 
 Init creates a local `AGENTS.md` or adds the startup section to an existing untracked file. It can refresh its marked section and returns the old text in `replaced_section`. It links a missing `CLAUDE.md` to the instructions when possible. It leaves tracked instructions alone.
 
-In any harness, the lead can start directly with `office begin --by <tool>`, even if the harness reads neither file or the project has tracked instructions. For read-only work use `office peek --by <tool>`. Read the briefing, use the numbered name from `begin` on later calls and run `office context "<task>"` for relevant decisions. Record decisions with `office remember` and handoffs with `office work`. Never save secrets. When `begin` flags older local wording, run `office init` and read its result.
+In any harness, the lead can start directly with `office begin --by <tool>`, even if the harness reads neither file or the project has tracked instructions. For read-only work use `office peek --by <tool>`. Read the briefing and use the numbered name from `begin` on later calls. When `begin` flags older local wording, run `office init` and read its result.
 
-What a human should know:
+### Recalling a decision
+
+The lead checks in once. Before starting a substantive task, describe the problem in a few words. Repeat the lookup when the subject changes, skipping routine follow-ups. The lead runs the command. Office never watches the conversation.
+
+```bash
+office context --task "Old pictures reappear after disaster recovery"
+```
+
+This read returns up to three complete memories from this project and the rules that apply everywhere. Their combined text is limited to 1,500 characters, plus attribution, date and match details. It skips notes that do not fit and names the first one skipped. It can find older decisions and can repeat a decision from the briefing. Use `office search "backups"` for a broader lookup. Plain `office context` and `office search` also include relevant skills.
+
+Give a future search something to match. Include the situation, decision and reason in plain language. Keep a distinctive identifier if it matters. For instance, a lead might have saved this decision months earlier.
+
+```bash
+office remember "Exclude .cache from backups. Restoring stale thumbnails can show photos that were already deleted."
+```
+
+Use `office work` for progress and handoffs. Keep secrets out of queries and records.
+
+### What a human should know
 
 - **The folder is the project.** A command's project is its `--project` or `OFFICE_PROJECT`, else the git repository it runs in, else none. Any worktree of the repository counts. A bare name such as `crokinole` means the folder of that name beside this checkout. One agent works in one repository. To work on another, start another agent there.
 - **Two records, one file.** They share the database so that the whole memory is one file you can copy. They stay separate lists because almost nothing else about them matches.
@@ -150,7 +168,7 @@ What a human should know:
 - **Moved and removed projects.** A check-in records the repository's first commit. If a folder moves, the first check-in in the new folder says so and asks the agent to check with you. `office move <old path>` then brings the notes over. It refuses on a copy, a merge or a different history. `office status` lists projects whose folder is not found and that still hold memories or unfinished work. The office never deletes anything for being gone.
 - **Issues** are problems with the office itself, not bugs in a project. The commands are `office issues` and `office issue open|note|close`. The lead working in this repository reads them at the start and brings decisions to you.
 - **Tools** are this machine's list. The office keeps it in the database and hands it to every agent at check-in. Add one with `office tools add <name> --use "<command>" "<what it is>"`.
-- **Search** with `office context` or `office search` applies a relevance floor, so an empty answer means nothing relevant is recorded. The floor depends on the embedding model. Read [docs/retrieval-floor.md](docs/retrieval-floor.md) before changing either.
+- **Search** combines word matches with a relevance floor for meaning matches. An empty result means nothing qualified for that query in scope. The floor depends on the embedding model. Read [docs/retrieval-floor.md](docs/retrieval-floor.md) before changing either.
 
 `office help` lists every command. [docs/sessions-and-notices.md](docs/sessions-and-notices.md) records the design history.
 

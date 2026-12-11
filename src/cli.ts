@@ -27,6 +27,7 @@ type Opts = {
   detach?: boolean;
   all?: boolean;
   text?: boolean;
+  task?: boolean;
   readonly?: boolean;
   rest: string[];
 };
@@ -60,7 +61,9 @@ function parse(argv: string[]): { cmd: string; opts: Opts } {
   const opts: Opts = { tags: [], rest: [] };
   while (args.length) {
     const a = args.shift()!;
-    if (a === "--detach") opts.detach = true;
+    if (cmd === "context" && a === "--task") opts.task = true;
+    else if (opts.task && a === "--") opts.rest.push(...args.splice(0));
+    else if (a === "--detach") opts.detach = true;
     else if (a === "--text") opts.text = true;
     else if (a === "--all") opts.all = true;
     else if (a === "--readonly" || a === "--read") opts.readonly = true;
@@ -164,6 +167,9 @@ function help(): string {
                               when you are told not to modify state. (Same as
                               begin --readonly.)
   office context [query]      memories and matching skills (recent memories if no query)
+  office context --task <query>
+                              up to three whole memories for a new task
+                              use -- before a literal flag, e.g. --task -- --global
   office search <query>       find facts and relevant skills
   office remember [--tag t] [--global] <text>
   office list [--limit n]     recent memories, newest first
@@ -224,6 +230,8 @@ Daemon binds 127.0.0.1:${port()}. Data: ${dataDir()}
 
 type Hit = {
   id: number;
+  author?: string | null;
+  scope?: string;
   content: string;
   tags: string[];
   created_at: string;
@@ -599,7 +607,8 @@ export async function main(argv = process.argv): Promise<number> {
   if (cmd === "search" || cmd === "context") {
     const q = opts.rest.join(" ").trim();
     if (cmd === "search" && !q) throw new Error("usage: office search <query>");
-    const data = (await api(`/${cmd}`, {
+    if (opts.task && !q) throw new Error("usage: office context --task <query>");
+    const data = (await api(opts.task ? "/context/task" : `/${cmd}`, {
       method: "POST",
       body: {
         q,
@@ -614,7 +623,12 @@ export async function main(argv = process.argv): Promise<number> {
       skills_problems: Array<{ path: string; problem: string }>;
       note?: string | null;
     };
-    if (asText) {
+    if (asText && opts.task) {
+      for (const hit of data.hits) {
+        process.stdout.write(`#${hit.id} ${hit.created_at.slice(0, 10)}${byline(hit.author)} [${hit.scope}, ${hit.via}]  ${hit.content}\n`);
+      }
+      if (data.note) process.stdout.write(data.note + "\n");
+    } else if (asText) {
       const skills = data.skill_hits ?? [];
       if (data.hits.length || !skills.length) printHits(data.hits, data.note);
       if (skills.length || data.skills_problems?.length) {

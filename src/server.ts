@@ -13,6 +13,7 @@ import {
   listMemoriesInScope,
   remember,
   searchDetailed,
+  taskContext,
   type SearchResult,
 } from "./memory";
 import {
@@ -324,7 +325,7 @@ export function serve(opts?: { embedder?: Embedder; port?: number }): Office {
       }
     }
 
-    if (req.method === "POST" && (path === "/search" || path === "/context")) {
+    if (req.method === "POST" && (path === "/search" || path === "/context" || path === "/context/task")) {
       const body = await readBody(req);
       const q = String(body.q ?? body.query ?? "");
       const limit = Number(body.limit ?? 8);
@@ -334,6 +335,16 @@ export function serve(opts?: { embedder?: Embedder; port?: number }): Office {
         author: str(body.author),
         cwdProject: str(body.cwd_project),
       });
+      if (path === "/context/task") {
+        if (!q.trim()) return fail("task description required");
+        const result = await taskContext(db, embedder, q, limit, { project: scope.project });
+        return json({
+          ...result,
+          project_source: scope.project_source,
+          scope_note: scope.scope_note,
+          note: !scope.project && !result.hits.length ? [NO_PROJECT_NOTE, result.note].join(" ") : result.note,
+        });
+      }
       const result = await searchDetailed(db, embedder, q, limit, {
         project: scope.project,
       });

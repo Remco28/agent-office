@@ -23,8 +23,8 @@ Keep generated setup local. Commit this developer guide, the generator and skill
 **Write while you still know it.** You will not know when your session ends.
 
 - **Work log, the handoff:** `office work open "<title>"`, then `office work note <id> "<where you got to>"` as you go, and `office work close <id> "<outcome>"` once the work is finished, not when one step of it is. A note says where you stopped and what you would check next, not every file you touched. Write one note per stopping point (a piece finished, a decision, a dead end), not one per step: a log of hundreds of notes on one item is never read again.
-- **Memories:** `office remember "<fact>"` for decisions and why, conventions, dead ends, and facts the next agent would otherwise rediscover. Add `--global` only for a rule that holds in every project. Never store secrets, `.env` contents, source dumps or progress chatter. If a memory is wrong, correct it and say why (`office forget <id>` removes it).
-- **Finding things:** `office context "<task>"` before you start something, `office search "<words>"` for one fact. An empty result is real: nothing relevant is recorded.
+- **Memories:** `office remember "<fact>"` for decisions, conventions and discoveries worth carrying forward. State when it applies, what to do and why. Keep useful names and error messages. One specific sentence often suffices. Add `--global` only for a rule that holds in every project. Never store secrets, `.env` contents, source dumps or progress chatter. If a memory is wrong, correct it and say why (`office forget <id>` removes it).
+- **Finding things:** Before a substantive task, think about which past decisions or constraints could matter. Run `office context --task "<short description of the problem>"` with useful terms and no secrets. Repeat when the task changes materially. Skip routine continuations. Use `office search "<words>"` for a specific fact or a wider search if the compact lookup misses something.
 - **Tools:** `office tools add <name> --use "<command>" "<what it is>"` for anything installed here that you would want again.
 - **Files outside this repository:** before you change one (a tool's settings, a shared config), copy the original next to it, for example `settings.toml.bak`, and say in your work note what you changed and where. Git cannot undo it, and the next agent will not know.
 - **Deleting:** never delete or overwrite something you did not create without asking the human first.
@@ -59,7 +59,7 @@ A skill is how we do a recurring task that takes several steps. It is a `SKILL.m
 
 Skills live in this repository under `skills/<name>/`, so git carries them to every computer. They apply to every project. `begin` lists each one with its name, its description and the path to its `SKILL.md`, and `office skills` lists them again. Any harness can follow the listed paths. After local setup, Claude Code and Codex also load them natively through `.claude/skills` and `.agents/skills`, which point at the same folder. When a task matches a description, read that `SKILL.md` and follow it.
 
-`context` and `search` also find relevant skills by their names and descriptions. In JSON they come back in `skill_hits`, separate from the memory `hits`, with `kind: "skill"` and the path of the `SKILL.md` to read. Skills apply across projects but respect their machine restrictions. An empty `context` query still returns recent memories.
+Plain `context` and `search` also find relevant skills by their names and descriptions. In JSON they come back in `skill_hits`, separate from the memory `hits`, with `kind: "skill"` and the path of the `SKILL.md` to read. Skills apply across projects but respect their machine restrictions. An empty `context` query still returns recent memories.
 
 ```markdown
 ---
