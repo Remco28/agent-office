@@ -243,7 +243,7 @@ describe("office init leaves the user's files alone", () => {
     linkSync(join(app, "AGENTS.md"), join(app, "CLAUDE.md"));
     const result = initProject(app, { skillsPath: skills });
     expect(readFileSync(join(app, "CLAUDE.md"), "utf8")).toContain("<!-- agent-office -->");
-    expect(result.warnings).toEqual([]);
+    expect(result.warnings.join(" ")).toContain("mix project content");
   });
 
   test("a worktree of a bare clone is its own project, and is not called a worktree of itself", () => {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildOfficeSection, initProject, sectionState, startupSectionStale } from "../src/init";
+import { buildOfficeSection, initProject, sectionState, startupSectionStatus } from "../src/init";
 import { ROOT } from "../src/paths";
 import { detectCwdProject, normalizeProject, resolveGitProject } from "../src/scope";
 import { serve, type Office } from "../src/server";
@@ -98,7 +98,7 @@ describe("office init and git/worktree project detection", () => {
     expect(old).not.toContain("If another agent started you");
     writeFileSync(join(projectDir, "AGENTS.md"), before + old + after, "utf8");
     expect(sectionState(before + old + after, "behind")).toBe("stale");
-    expect(startupSectionStale(projectDir)).toBe(false); // not a repository yet
+    expect(startupSectionStatus(projectDir)).toBeNull(); // not a repository yet
 
     const first = initProject(projectDir);
     expect(first.actions).toContain("replaced the Agent Office section in AGENTS.md with the current wording");
@@ -106,7 +106,7 @@ describe("office init and git/worktree project detection", () => {
     expect(first.replaced_section).toBe(old.trimEnd());
     const updated = readFileSync(join(projectDir, "AGENTS.md"), "utf8");
     expect(updated).toBe(before + buildOfficeSection("behind") + after);
-    expect(startupSectionStale(projectDir)).toBe(false);
+    expect(startupSectionStatus(projectDir)).toBeNull();
 
     const second = initProject(projectDir);
     expect(second.already_initialized).toBe(true);
@@ -118,11 +118,11 @@ describe("office init and git/worktree project detection", () => {
     const projectDir = join(tempRoot, "noticed");
     initProject(projectDir);
     const path = join(projectDir, "AGENTS.md");
-    expect(startupSectionStale(projectDir)).toBe(false);
+    expect(startupSectionStatus(projectDir)).toBeNull();
     writeFileSync(path, `# noticed\n\n${oldSection("noticed")}`, "utf8");
-    expect(startupSectionStale(projectDir)).toBe(true);
+    expect(startupSectionStatus(projectDir)).toBe("stale");
     mkdirSync(join(projectDir, "src"));
-    expect(startupSectionStale(join(projectDir, "src"))).toBe(true);
+    expect(startupSectionStatus(join(projectDir, "src"))).toBe("stale");
   });
 
   test("a section with today's wording and no end marker is current, and is left as it is", () => {
@@ -154,7 +154,7 @@ describe("office init and git/worktree project detection", () => {
     const result = initProject(cut);
     expect(result.warnings.join(" ")).toContain("end of the section could not be found");
     expect(readFileSync(join(cut, "AGENTS.md"), "utf8")).toBe(noEnd);
-    expect(startupSectionStale(cut)).toBe(false);
+    expect(startupSectionStatus(cut)).toBeNull();
   });
 
   test("refuses to initialize $HOME", () => {

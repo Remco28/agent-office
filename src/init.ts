@@ -58,18 +58,18 @@ This repository (\`${projectName}\`) uses **Agent Office**, the shared working m
 
 ### Start
 
-If another agent started you as a worker, reviewer or delegate, do not use Agent Office at all. Skip setup, check-in, reads and writes, even on a large assignment or in a shared checkout. Report back to the lead. This takes precedence over any Office steps in skills.
+If another agent started you as a worker, reviewer or delegate, or you are running a background job, do not use Agent Office at all. Skip setup, check-in, reads and writes, even on a large assignment or in a shared checkout. Report back to the lead. This takes precedence over any Office steps in skills.
 
 Only the lead working directly with the human uses Office. Give delegates the context they need and tell them to stay out of Office. Verify their results and record the handoff yourself. This rule follows the role in the conversation, even in another worktree.
 
-**Keep setup local.** Never stage or commit this generated section, the CLAUDE.md link or the .agents/skills and .claude/skills links. Stage project files explicitly. If a file mixes Office setup and project rules, flag it to the human before changing what git tracks. Never ignore or untrack their rules.
+**Keep setup local.** Never stage or commit this generated section, the CLAUDE.md link or the .agents/skills and .claude/skills links. Stage project files explicitly. If a file mixes Office setup and project rules, flag it to the human before changing what git tracks. Never ignore or untrack their rules. In a fresh checkout, the lead can restore local setup with \`office init\`.
 
 1. Check in from inside this repository (any git worktree of it counts):
    \`\`\`bash
    office begin --by <your-tool>        # for example --by codex
    \`\`\`
    If you have been told not to change anything, run \`office peek --by <your-tool>\` instead.
-2. A writable check-in gives back a numbered name for this run, like \`codex-4821\`. Use it on every later call (\`--by codex-4821\`, or \`export OFFICE_AUTHOR=codex-4821\`), so what you write is signed.
+2. A writable check-in gives back a numbered name for this run, like \`codex-4821\`. Use it on every later call (\`--by codex-4821\`, or in a persistent shell \`export OFFICE_AUTHOR=codex-4821\`), so what you write is signed.
 3. Read the briefing: the tools and skills this machine has, unfinished work, recent activity, and this project's memories. Prefer a listed tool or skill to building your own.
 4. Start your first reply to the human with:
    > \`Working on ${projectName} within Agent Office (<numbered-name>).\`
@@ -124,23 +124,21 @@ export function sectionState(content: string, projectName: string): SectionState
   return found === current || `${found}\n${OFFICE_END}` === current ? "current" : "stale";
 }
 
-/**
- * Whether the repository `cwd` is in carries init's section in older wording.
- * `begin` asks this so an agent learns its instructions are behind; only
- * `office init` changes the file. Anything init would leave alone (a link, a
- * file with another name elsewhere, a section a person wrote) is not reported,
- * because there would be nothing the agent could run to fix it.
- */
-export function startupSectionStale(cwd = process.cwd()): boolean {
+/** Check the caller's checkout. Only untracked sections can be refreshed. */
+export function startupSectionStatus(cwd = process.cwd()): "tracked" | "stale" | null {
   try {
     const git = resolveGitProject(realPath(cwd));
-    if (!git) return false;
+    if (!git) return null;
     const path = join(git.worktreeRoot, "AGENTS.md");
-    if (inspect(path).kind !== "file") return false;
-    if (sharedElsewhere(path, join(git.worktreeRoot, "CLAUDE.md"))) return false;
-    return sectionState(readFileSync(path, "utf8"), displayName(git.repoRoot)) === "stale";
+    if (inspect(path).kind !== "file") return null;
+    const content = readFileSync(path, "utf8");
+    if (!content.includes(OFFICE_MARKER)) return null;
+    const claude = join(git.worktreeRoot, "CLAUDE.md");
+    if (trackedInstructions(trackedSetupPaths(git.worktreeRoot), path, claude)) return "tracked";
+    if (sharedElsewhere(path, claude)) return null;
+    return sectionState(content, displayName(git.repoRoot)) === "stale" ? "stale" : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -377,6 +375,11 @@ function trackedSetupPaths(dir: string): Set<string> {
   return new Set(result.stdout.toString().split("\0").filter(Boolean));
 }
 
+function trackedInstructions(tracked: Set<string>, agents: string, claude: string): boolean {
+  return tracked.has("AGENTS.md") ||
+    (tracked.has("CLAUDE.md") && sameFile(agents, claude));
+}
+
 const LOCAL_SETUP =
   "Keep Office setup local. Never stage or commit the generated AGENTS.md section, CLAUDE.md link, " +
   ".agents/skills or .claude/skills links. Stage project files explicitly. Ignore only confirmed " +
@@ -541,8 +544,7 @@ export function initProject(
   const claude = inspect(claudePath);
   let agentsWrite: "create" | "append" | "refresh" | null = null;
   let sectionPresent = false;
-  const trackedAgents = ownsPath("AGENTS.md") ||
-    (tracked.has("CLAUDE.md") && sameFile(agentsPath, claudePath));
+  const trackedAgents = trackedInstructions(tracked, agentsPath, claudePath) || ownsPath("AGENTS.md");
   if (trackedAgents) {
     // A project may supply its own startup instructions, including this repo's developer guide.
     const content = agents.kind === "file" ? readFileSync(agentsPath, "utf8") : "";
@@ -580,10 +582,12 @@ export function initProject(
     } else if (sharedElsewhere(agentsPath, join(worktreeRoot, "CLAUDE.md"))) {
       warnings.push(
         "AGENTS.md is a hard link: the same file also has another name, possibly outside this " +
-          "repository, so init did not change it. Add the Agent Office section yourself, or " +
-          "replace it with a copy and rerun `office init`",
+          "repository, so init did not change it. The lead can run `office begin --by <tool>` directly",
       );
-    } else agentsWrite = "append";
+    } else {
+      agentsWrite = "append";
+      warnings.push("AGENTS.md will mix project content and local setup. Keep the project text visible to git.");
+    }
   } else if (agents.kind === "link") {
     const toOffice = realPath(agents.target) === realPath(join(officeRoot, "AGENTS.md"));
     if (toOffice) sectionPresent = true;
@@ -593,8 +597,7 @@ export function initProject(
             "read the office's full guidance; left as it is. To use a project file instead, " +
             "remove the link and rerun `office init`"
         : `AGENTS.md is a link to ${agents.target}${agents.broken ? " (broken)" : ""}; init did ` +
-            "not change it. Add the Agent Office section there yourself, or replace the link " +
-            "with a file and rerun `office init`",
+            "not change it. The lead can run `office begin --by <tool>` directly",
     );
   } else {
     warnings.push("AGENTS.md exists and is not a file; it was left alone");

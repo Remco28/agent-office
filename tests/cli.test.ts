@@ -109,6 +109,23 @@ describe("CLI and daemon integration", () => {
     expect(() => JSON.parse(stdout)).not.toThrow();
   });
 
+  test("a tracked block gets a human decision, never a refresh loop", async () => {
+    const repo = gitRepo("legacy");
+    await cli(["init"], {}, repo);
+    const path = join(repo, "AGENTS.md");
+    const legacy = readFileSync(path, "utf8").replace("Only the lead", "Historically the lead");
+    writeFileSync(path, legacy);
+    expect(Bun.spawnSync(["git", "-C", repo, "add", "AGENTS.md"]).exitCode).toBe(0);
+    for (const cmd of ["begin", "peek"]) {
+      const reply = await cli([cmd, "--by", "test-1111"], {}, repo);
+      expect(reply.section_note).toContain("Git tracks");
+      expect(reply.section_note).not.toContain("office init");
+      expect(lastStderr).toContain("flag it to the human");
+    }
+    expect((await cli(["peek", "--project", "/p/elsewhere"], {}, repo)).section_note).toBeNull();
+    expect(readFileSync(path, "utf8")).toBe(legacy);
+  });
+
   test("begin says when the repository's startup section is behind, and init brings it up to date", async () => {
     const repo = gitRepo("behind");
     await cli(["init"], {}, repo);

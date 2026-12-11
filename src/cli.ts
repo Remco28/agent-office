@@ -13,7 +13,7 @@ import { serve } from "./server";
 import { formatAgo } from "./stats";
 import { runTui } from "./tui";
 import { detectCwdProject, normalizeProject } from "./scope";
-import { initProject, startupSectionStale } from "./init";
+import { initProject, startupSectionStatus } from "./init";
 
 type Opts = {
   tags: string[];
@@ -540,6 +540,8 @@ export async function main(argv = process.argv): Promise<number> {
     const readonly = cmd === "peek" || Boolean(opts.readonly);
     const project = declaredProject(opts);
     const cwdProject = detectCwdProject();
+    // The caller owns the checkout. Never report another project's instructions.
+    const section = cwdProject && (!project || project === cwdProject) ? startupSectionStatus() : null;
     const data = (await api("/begin", {
       method: "POST",
       body: {
@@ -548,11 +550,13 @@ export async function main(argv = process.argv): Promise<number> {
         author: declaredAuthor(opts),
         role: declaredRole(opts),
         readonly,
-        // The startup section is a file in the caller's folder, so the caller
-        // looks at it. Only when this folder is the project being checked in to.
-        section_stale: Boolean(cwdProject) && (!project || project === cwdProject) && startupSectionStale(),
+        section_stale: section === "stale",
       },
     })) as BriefingView;
+    if (section === "tracked") {
+      data.section_note = "Git tracks a generated Agent Office section in AGENTS.md. Leave it alone and " +
+        "flag it to the human. Preserve project rules. Only the human-facing lead uses Office.";
+    }
     if (asText) {
       printBriefing(data);
     } else {
