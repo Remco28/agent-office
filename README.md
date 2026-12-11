@@ -1,6 +1,6 @@
 # agent-office
 
-Local working memory for standalone coding agents.
+Local working memory for coding agents in any harness that can run a command.
 
 One SQLite file, a localhost daemon, and a CLI. It holds two records.
 
@@ -13,7 +13,9 @@ There is no identity layer, no account and no cloud. It is not source control. C
 
 Coding agents start with no memory. Providers rarely let a session survive, and often a fresh session is better anyway. So every agent arrives without knowing what the last one was in the middle of, what was decided and why, which tools this machine has, or which conventions we keep repeating. Git holds the code and none of that.
 
-**You start every agent inside the project it works on.** Set the project up once with `office init`. From then on, an agent started in that repository or in any git worktree of it checks in, and the office uses the folder to tell it which project it is in. The agent reads what the last agent learned and gets to work. One agent works in one repository. To work on another, start another agent there.
+**Only the lead you talk to uses Agent Office.** Start the lead inside the repository it works on. The lead reads the handoff, gives workers the context they need, checks their results and records what matters. Reviewers, background jobs and delegated agents skip all Office commands, including setup, check-in and searches. This applies whether they share the checkout or work in separate worktrees. Include that rule in each assignment. It is a working agreement. The CLI cannot tell who launched an agent.
+
+The folder tells the office which project to use. Worktrees share the project's records on this machine. A new worktree has its own files and does not inherit untracked setup. A lead can use the CLI there directly. For another repository, start a new lead there.
 
 That is also how a human stops repeating themselves. Describe a tool or a convention once, here, and no later agent has to be told again. Agents write the record for the next agent, not for you. It keeps what you told one session after that session ends.
 
@@ -38,6 +40,7 @@ The daemon binds `127.0.0.1:7701`. Data lives in `~/.local/share/agent-office/me
 git clone git@github.com:Remco28/agent-office.git ~/Projects/agent-office   # wherever you keep checkouts
 cd ~/Projects/agent-office
 ./install.sh --verify
+office init                 # local links for working on Agent Office itself
 ```
 
 `install.sh` runs `bun install`, builds `./.venv` and symlinks `office` into `~/.local/bin`. With `--verify` it also starts the daemon and checks that meaning-search works. The first query downloads MiniLM, so that step needs the network once.
@@ -101,6 +104,7 @@ So on a new machine you do one of two things. Let `install.sh` build `./.venv`, 
 ```bash
 git pull
 ./install.sh
+office init        # restore this checkout's local links after pulling
 office stop        # the running daemon keeps the old code until it stops
 ```
 
@@ -108,15 +112,25 @@ You never need to start the daemon by hand. Any `office` command starts it if it
 
 ## Using it
 
-Run this once per project, from inside its repository.
+### Set up the lead's checkout
 
-```bash
-office init                 # or: office init /path/to/the/project
-```
+On each machine, run `office init` in the checkout where you work with the lead. Repeat after a fresh clone. To set up a new project use `office init /path/to/the/project`. It creates a git repository if needed. It refuses a folder inside another project or one holding other repositories. It leaves existing links alone and reports problems on stderr.
 
-`office init` creates a git repository if there is none. It links `.claude/skills` and `.agents/skills` to this checkout's skills, and adds the office's section to the project's `AGENTS.md`, creating the file if needed. If the project has no `CLAUDE.md`, it links `CLAUDE.md` to `AGENTS.md`. It looks before it writes. It refuses a folder inside another repository, and a folder that holds other repositories, such as `~/Projects`. It never edits a link, never edits a file it finds beyond its own section, and never touches git's config. It reports on stderr whatever it left alone. Commit `AGENTS.md` and `CLAUDE.md`. The skills links point at this machine's checkout, so add them to `.gitignore` if you do not want to see them.
+| What goes in git | What stays on this machine |
+|---|---|
+| Project code and the project's own instructions | The generated Office section in `AGENTS.md` and any `CLAUDE.md` link to it |
+| The Office generator, developer guide and `skills/` source in this repository | The `.agents/skills` and `.claude/skills` links to this machine's skills |
+| | The Office database and conversation avatars |
 
-**That section is the agents' manual.** Every project carries a copy. When the wording changes here, `office begin` tells an agent whose project has an older copy. Running `office init` there again replaces the section between its two markers and returns the old text. It tells agents to check in with `office begin --by <tool>` and to sign everything with the numbered name it hands back. They write work notes as they go, and store decisions as memories but never secrets. They keep temporary files out of the repository, and copy a file outside the repository before changing it. They never delete what they did not make without asking. `AGENTS.md` in this repository is different. It is the guide for agents working on the office itself, with the design rules a change must not break.
+**Stage project files by name.** Init leaves git configuration, ignore rules and the index alone. A bulk add can pick up local files. Check `git status --short --untracked-files=all` and `git diff --cached`. For files you have verified belong entirely to Office, use only their exact root paths in ignore rules. For example, `/.agents/skills` for a generated link. Never hide a whole harness folder or a file containing project rules.
+
+If rules and setup share a file, or setup is already tracked, show the human before changing what git tracks. Ignore rules do not untrack a file. Preserve the project's instructions. Agree how to separate them before staging anything from that file. This checkout keeps a hand-written developer guide. Pulling the change that stops tracking its two skills links can remove them on other machines. Run `office init` here to restore them.
+
+### Start a session
+
+Init creates a local `AGENTS.md` or adds the startup section to an existing untracked file. It can refresh its marked section and returns the old text in `replaced_section`. It links a missing `CLAUDE.md` to the instructions when possible. It leaves tracked instructions alone.
+
+In any harness, the lead can start directly with `office begin --by <tool>`, even if the harness reads neither file or the project has tracked instructions. For read-only work use `office peek --by <tool>`. Read the briefing, use the numbered name from `begin` on later calls and run `office context "<task>"` for relevant decisions. Record decisions with `office remember` and handoffs with `office work`. Never save secrets. When `begin` flags older local wording, run `office init` and read its result.
 
 What a human should know:
 
@@ -134,7 +148,7 @@ What a human should know:
 - **Names are signatures.** `--by codex` hands back a name like `codex-4821` for that run, and every later write signs with it. So you can tell which provider and which run did what. A call with no name is unsigned, and the office says so.
 - **Nothing is lost quietly.** The office refuses a memory with no project, because no read would find it. It shows work with no project as unclaimed. Reads never write. `office peek` is a check-in that writes nothing, for an agent told not to change anything.
 - **Moved and removed projects.** A check-in records the repository's first commit. If a folder moves, the first check-in in the new folder says so and asks the agent to check with you. `office move <old path>` then brings the notes over. It refuses on a copy, a merge or a different history. `office status` lists projects whose folder is not found and that still hold memories or unfinished work. The office never deletes anything for being gone.
-- **Issues** are problems with the office itself, not bugs in a project. The commands are `office issues` and `office issue open|note|close`. An agent working in this repository reads them at the start and brings decisions to you.
+- **Issues** are problems with the office itself, not bugs in a project. The commands are `office issues` and `office issue open|note|close`. The lead working in this repository reads them at the start and brings decisions to you.
 - **Tools** are this machine's list. The office keeps it in the database and hands it to every agent at check-in. Add one with `office tools add <name> --use "<command>" "<what it is>"`.
 - **Search** with `office context` or `office search` applies a relevance floor, so an empty answer means nothing relevant is recorded. The floor depends on the embedding model. Read [docs/retrieval-floor.md](docs/retrieval-floor.md) before changing either.
 
@@ -147,6 +161,8 @@ Type `office` with no arguments to open the desk. It is one screen that shows da
 ## Skills
 
 The repository holds skills under `skills/<name>/SKILL.md`, in the format Claude Code and Codex load natively, so git carries them to every computer. `office begin` lists them, `office skills` lists them again, and `context` and `search` find them by meaning. A skill tied to one computer sets `metadata.machine` to its `hostname`. `AGENTS.md` explains how to write one.
+
+The `thread-avatar` skill lets a lead choose a small portrait once a conversation develops its own character. It works in any chat that can display images. Plain terminals and delegated tasks skip it. Images live outside the repository and the database. Keep them separately if you want old conversations to retain their pictures.
 
 ## Copying the store
 

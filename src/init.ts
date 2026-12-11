@@ -31,8 +31,7 @@ export type InitResult = {
   warnings: string[];
   /**
    * The old Agent Office section, when init replaced it with the current
-   * wording. Git has it too if AGENTS.md was committed; when it was not, this
-   * is the only copy left.
+   * wording. This may be the only copy left.
    */
   replaced_section: string | null;
   message: string;
@@ -48,7 +47,7 @@ const OFFICE_END = "<!-- /agent-office -->";
  */
 const LEGACY_LAST_LINE = "`office help` lists every command.";
 
-/** Exported so the office's own AGENTS.md can be checked against it. */
+/** Machine-local instructions for the checkout the lead works in. */
 export function buildOfficeSection(projectName: string): string {
   return `${OFFICE_MARKER}
 ## Agent Office
@@ -59,14 +58,18 @@ This repository (\`${projectName}\`) uses **Agent Office**, the shared working m
 
 ### Start
 
-If another agent started you to do one narrow task (research, a review, a single file), skip all of this: do the task, report back to it, and do not check in.
+If another agent started you as a worker, reviewer or delegate, do not use Agent Office at all. Skip setup, check-in, reads and writes, even on a large assignment or in a shared checkout. Report back to the lead. This takes precedence over any Office steps in skills.
+
+Only the lead working directly with the human uses Office. Give delegates the context they need and tell them to stay out of Office. Verify their results and record the handoff yourself. This rule follows the role in the conversation, even in another worktree.
+
+**Keep setup local.** Never stage or commit this generated section, the CLAUDE.md link or the .agents/skills and .claude/skills links. Stage project files explicitly. If a file mixes Office setup and project rules, flag it to the human before changing what git tracks. Never ignore or untrack their rules.
 
 1. Check in from inside this repository (any git worktree of it counts):
    \`\`\`bash
    office begin --by <your-tool>        # for example --by codex
    \`\`\`
    If you have been told not to change anything, run \`office peek --by <your-tool>\` instead.
-2. The office gives back a numbered name for this run, like \`codex-4821\`. Use it on every later call (\`--by codex-4821\`, or \`export OFFICE_AUTHOR=codex-4821\`), so what you write is signed.
+2. A writable check-in gives back a numbered name for this run, like \`codex-4821\`. Use it on every later call (\`--by codex-4821\`, or \`export OFFICE_AUTHOR=codex-4821\`), so what you write is signed.
 3. Read the briefing: the tools and skills this machine has, unfinished work, recent activity, and this project's memories. Prefer a listed tool or skill to building your own.
 4. Start your first reply to the human with:
    > \`Working on ${projectName} within Agent Office (<numbered-name>).\`
@@ -364,21 +367,20 @@ function replaceSection(
   }
 }
 
-/** Which of `names` git would ignore in `dir`. */
-function ignoredByGit(dir: string, names: string[]): string[] {
-  const present = names.filter((name) => inspect(join(dir, name)).kind !== "missing");
-  if (!present.length) return [];
-  try {
-    const proc = Bun.spawnSync(["git", "-C", dir, "check-ignore", ...present], {
-      stdout: "pipe",
-      stderr: "pipe",
-      env: gitEnv(),
-    });
-    return proc.stdout.toString("utf8").split("\n").map((line) => line.trim()).filter(Boolean);
-  } catch {
-    return [];
-  }
+/** Include indexed paths even if the user removed the working copy. */
+function trackedSetupPaths(dir: string): Set<string> {
+  const result = Bun.spawnSync(
+    ["git", "-C", dir, "ls-files", "-z", "--", "AGENTS.md", "CLAUDE.md", ".agents", ".claude"],
+    { env: gitEnv(), stdout: "pipe", stderr: "pipe", timeout: 10_000 },
+  );
+  if (result.exitCode !== 0) throw new Error("could not check tracked setup files, init changed nothing");
+  return new Set(result.stdout.toString().split("\0").filter(Boolean));
 }
+
+const LOCAL_SETUP =
+  "Keep Office setup local. Never stage or commit the generated AGENTS.md section, CLAUDE.md link, " +
+  ".agents/skills or .claude/skills links. Stage project files explicitly. Ignore only confirmed " +
+  "Office-only paths. Flag mixed files to the human before changing what git tracks.";
 
 /**
  * Set up a repository to work with Agent Office (`office init`).
@@ -421,25 +423,8 @@ export function initProject(
   }
 
   const enclosing = resolveGitProject(existing);
-  if (target === officeRoot || enclosing?.repoRoot === officeRoot) {
-    if (target !== officeRoot && enclosing?.worktreeRoot !== target) {
-      throw new Error(
-        `${dir} is inside the agent-office checkout, which is already set up; ` +
-          "run `office init` in a project's own repository",
-      );
-    }
-    return {
-      ok: true,
-      project: officeRoot,
-      name: basename(officeRoot),
-      worktree: target,
-      already_initialized: true,
-      git_initialized: false,
-      actions: [],
-      warnings: [],
-      replaced_section: null,
-      message: `Agent Office · ${basename(officeRoot)} (${officeRoot}) is the office checkout itself and is already set up.`,
-    };
+  if (enclosing?.repoRoot === officeRoot && target !== enclosing.worktreeRoot) {
+    throw new Error(`${dir} is inside the agent-office checkout. Run init at the repository root.`);
   }
 
   if (inGitData(existing)) {
@@ -502,6 +487,9 @@ export function initProject(
   const actions: string[] = [];
   const warnings: string[] = [];
   const targetSkills = resolve(opts.skillsPath ?? skillsDir());
+  const tracked = enclosing ? trackedSetupPaths(worktreeRoot) : new Set<string>();
+  const ownsPath = (name: string) =>
+    tracked.has(name) || [...tracked].some((path) => path.startsWith(name + "/"));
 
   const skillLinks: { harnessDir: string; kind: Entry["kind"]; real: string }[] = [];
   // `.claude` may be a link to `.agents` (or the reverse): one real folder gets one link.
@@ -531,6 +519,11 @@ export function initProject(
     if (plannedReal.has(realLink)) continue;
     plannedReal.add(realLink);
     const existingLink = inspect(linkPath);
+    const name = relative(worktreeRoot, realLink);
+    if (tracked.has(harnessDir) || ownsPath(name)) {
+      warnings.push(`Git tracks ${harnessDir} or its skills. Left it alone. Check for local links before staging.`);
+      continue;
+    }
     if (existingLink.kind === "missing") {
       skillLinks.push({ harnessDir, kind: entry.kind, real: realPath(parent) });
     }
@@ -543,10 +536,24 @@ export function initProject(
   }
 
   const agentsPath = join(worktreeRoot, "AGENTS.md");
+  const claudePath = join(worktreeRoot, "CLAUDE.md");
   const agents = inspect(agentsPath);
+  const claude = inspect(claudePath);
   let agentsWrite: "create" | "append" | "refresh" | null = null;
   let sectionPresent = false;
-  if (agents.kind === "missing") {
+  const trackedAgents = ownsPath("AGENTS.md") ||
+    (tracked.has("CLAUDE.md") && sameFile(agentsPath, claudePath));
+  if (trackedAgents) {
+    // A project may supply its own startup instructions, including this repo's developer guide.
+    const content = agents.kind === "file" ? readFileSync(agentsPath, "utf8") : "";
+    sectionPresent = hasOfficeInstructions(content) && !content.includes(OFFICE_MARKER);
+    if (!sectionPresent) {
+      warnings.push(
+        "Git tracks AGENTS.md or another name for it. Left it unchanged. Flag any existing Office " +
+        "block to the human. The lead can run `office begin --by <tool>` directly.",
+      );
+    }
+  } else if (agents.kind === "missing") {
     agentsWrite = "create";
   } else if (agents.kind === "file") {
     const content = readFileSync(agentsPath, "utf8");
@@ -593,10 +600,13 @@ export function initProject(
     warnings.push("AGENTS.md exists and is not a file; it was left alone");
   }
 
-  const claudePath = join(worktreeRoot, "CLAUDE.md");
-  const claude = inspect(claudePath);
   // A link to a folder is no use to Claude Code, so only a file (or a link) gets one.
-  const linkClaude = claude.kind === "missing" && (agents.kind !== "dir" && agents.kind !== "other");
+  const linkClaude = claude.kind === "missing" && !ownsPath("CLAUDE.md") &&
+    (agentsWrite !== null || sectionPresent);
+  if (ownsPath("CLAUDE.md") && (claude.kind === "missing" || claude.kind === "link" ||
+      (claude.kind === "file" && readFileSync(claudePath, "utf8").includes(OFFICE_MARKER)))) {
+    warnings.push("Git tracks CLAUDE.md. Left it alone. Flag any Office setup there to the human.");
+  }
   if (claude.kind === "link") {
     if (realPath(claude.target) !== realPath(agentsPath) && claude.target !== agentsPath) {
       warnings.push(
@@ -609,8 +619,8 @@ export function initProject(
     const content = readFileSync(claudePath, "utf8");
     if (!hasOfficeInstructions(content) && !importsAgents(content)) {
       warnings.push(
-        "CLAUDE.md exists and has no Agent Office startup steps. Claude Code reads CLAUDE.md, " +
-          "not AGENTS.md — add a line `@AGENTS.md` to it",
+        "CLAUDE.md exists and has no Agent Office startup steps. It was left alone, " +
+          "so the lead may need to run `office begin --by <tool>` directly",
       );
     }
   }
@@ -739,45 +749,21 @@ export function initProject(
   }
 
   // 3. Point `CLAUDE.md` at `AGENTS.md` if `CLAUDE.md` does not exist yet.
-  if (linkClaude && linkOnce("AGENTS.md", claudePath)) actions.push("linked CLAUDE.md -> AGENTS.md");
-
-  // init never writes an ignore rule, but git may already have one that hides
-  // the instructions (a template, core.excludesFile, a .gitignore).
-  for (const name of ignoredByGit(worktreeRoot, ["AGENTS.md", "CLAUDE.md"])) {
-    warnings.push(
-      `git ignores ${name} here (a .gitignore, core.excludesFile or a git template), so it will ` +
-        `not be committed; add it with \`git add -f ${name}\` or remove that rule`,
-    );
-  }
+  if (linkClaude && sectionPresent && linkOnce("AGENTS.md", claudePath)) actions.push("linked CLAUDE.md -> AGENTS.md");
 
   const alreadyInitialized = actions.length === 0 && sectionPresent;
-  // init never edits .git/info/exclude: an ignore line it wrote could go on
-  // hiding a file the user later puts at that path. The skills links point at
-  // this machine's office checkout, so the user decides whether git sees them.
-  const skillsNote = skillLinks.length
-    ? " The skills links point at this machine's office folder and show in `git status`; " +
-      "add .claude/skills and .agents/skills to your .gitignore if you do not want to see them."
-    : "";
-  // In a linked worktree the files land in that worktree, on its branch. A
-  // bare repository's worktree is its own project, so it is not "of" anything.
   const linked = git.gitDir !== git.gitCommonDir && repoRoot !== worktreeRoot;
-  const where = linked ? worktreeRoot : repoRoot;
-  if (linked && !alreadyInitialized) {
-    warnings.push(
-      `${worktreeRoot} is a worktree of ${repoRoot}: the files were written here, on this ` +
-        "worktree's branch. Commit them on that branch, or run `office init` in the main checkout",
-    );
+  if (linked && actions.length) {
+    warnings.push(`${worktreeRoot} is a worktree of ${repoRoot}. Keep setup here, off the branch.`);
   }
-  const message = !sectionPresent
-    ? `Agent Office · ${projectName} (${where}) is not fully set up: AGENTS.md has no Agent ` +
-      `Office section${actions.length ? ` (done: ${actions.join(", ")})` : ""} — see the warnings.`
+  const where = linked ? worktreeRoot : repoRoot;
+  const status = !sectionPresent
+    ? `${projectName} (${where}) is not fully set up. See the warnings.`
     : alreadyInitialized
-      ? `Agent Office · ${projectName} (${where}) is already set up and linked.`
-      : `Agent Office · set up ${projectName} (${where}) — ${actions.join(", ")}.${skillsNote}` +
-        (replacedSection !== null
-          ? " The old section is in `replaced_section`, and in git if AGENTS.md was committed. " +
-            "Read the new one in AGENTS.md: it is what you work by now."
-          : "");
+      ? `${projectName} (${where}) is already set up and linked.`
+      : `set up ${projectName} (${where}) — ${actions.join(", ")}.`;
+  const message = `Agent Office · ${status} ${LOCAL_SETUP}` +
+    (replacedSection !== null ? " Read the new section. The old text is in `replaced_section`." : "");
 
   return {
     ok: true,

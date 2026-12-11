@@ -5,6 +5,8 @@ description: Create a complete brand identity with the human, usually from scrat
 
 # Brand kit
 
+Only the lead working directly with the human uses Agent Office. If delegated, skip every Office step and report to the lead.
+
 A brand is a series of **small decisions the human makes by looking**, then a build that turns
 those decisions into files any project can use. This skill gives the order of those decisions, how
 to present each one, and what the finished kit must contain.
@@ -63,8 +65,8 @@ copy its colors, fonts or shapes, because those were one human's taste.
   creates the git repository, and do nothing else there. Write the human a short paragraph to paste
   into a new agent started in that folder. It says to use the brand-kit skill from phase 0, what they
   asked for, where any existing design files are, and anything already decided. Then stop. The new
-  agent begins this phase again, inside the kit's repository, with a first commit and an office work
-  item.
+  agent begins this phase again, inside the kit's repository, with an office work item. Make the first commit once the kit has project files.
+  Keep all generated Office instructions and links out of git.
 - **Tools.** Check what this machine has. Install only what's missing, at user level, and record each
   tool in the office. The usual needs are:
   - a Python environment for the project, using `uv`, with fontTools, uharfbuzz and Pillow;
@@ -246,7 +248,7 @@ Make the repository easy for a stranger, or the next agent, to use:
   app's one design file, as the desktop-polish skill asks, not to add a second set of values. Test its
   copy-into-a-project steps in a throwaway copy in your scratch folder.
 - **A README that maps the repo.** It lists every folder, with a line on what's in it.
-- **A project section in `AGENTS.md`.** It says what to read first, what's generated, what's decided
+- **A project guide in `docs/PROJECT.md`.** It says what to read first, what's generated, what's decided
   and shouldn't be reopened without the human, and what must never be published.
 - **Checks.** Every link and file reference exists, a lint passes, the build is deterministic, and no
   scratch paths or temporary files remain.

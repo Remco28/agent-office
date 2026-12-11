@@ -82,7 +82,7 @@ Take what the brand needs. A web-only brand skips the desktop and terminal rows.
 - [ ] `docs/USING.md`, which says which file to use for which job, how to wire it into web, Tailwind,
       desktop and CLI projects, and how to copy the kit into a project.
 - [ ] `README.md`, with a map of every folder, the one build command, and which source controls what.
-- [ ] A project section in `AGENTS.md`:
+- [ ] A project guide in `docs/PROJECT.md`:
   - what to read first;
   - what's generated and what's hand-made;
   - what's decided;

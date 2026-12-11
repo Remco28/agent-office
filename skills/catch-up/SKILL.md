@@ -5,6 +5,8 @@ description: Orient the human when they return to a project after time away, giv
 
 # Catch up on a project
 
+Only the lead working directly with the human uses Agent Office. If delegated, skip every Office step and report to the lead.
+
 When the human returns to a project after weeks away, they usually remember that the project exists and why they wanted it. What fades is the middle layer: the modes, the main knobs, the decisions already settled, and where they stopped. Give them that middle layer back in one screen, checked against the actual repository, so they can jump straight back in without maintaining manual notes.
 
 ## Re-entry: read-only by default

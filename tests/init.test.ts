@@ -19,10 +19,13 @@ describe("office init and git/worktree project detection", () => {
     rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  test("the office's own AGENTS.md carries init's section word for word", () => {
-    // the agents building the office read exactly what every project gets
-    const agentsMd = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
-    expect(agentsMd).toContain(buildOfficeSection("agent-office"));
+  test("the developer guide remains project-owned and the local manual covers all delegates", () => {
+    const guide = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
+    expect(sectionState(guide, "agent-office")).toBe("none");
+    const manual = buildOfficeSection("demo");
+    expect(manual).toContain("Skip setup, check-in, reads and writes");
+    expect(manual).toContain("Never stage or commit");
+    expect(manual).not.toContain("one narrow task");
   });
 
   test("initializes a non-git folder with local git, skill links, and AGENTS.md, then reports already set up on repeat", () => {
@@ -165,7 +168,8 @@ describe("office init and git/worktree project detection", () => {
     // Create an initial commit so we can add a git worktree
     Bun.spawnSync(["git", "-C", mainRepo, "config", "user.email", "test@example.com"]);
     Bun.spawnSync(["git", "-C", mainRepo, "config", "user.name", "Test"]);
-    Bun.spawnSync(["git", "-C", mainRepo, "add", "AGENTS.md"]);
+    writeFileSync(join(mainRepo, "README"), "project");
+    Bun.spawnSync(["git", "-C", mainRepo, "add", "README"]);
     Bun.spawnSync(["git", "-C", mainRepo, "commit", "-m", "initial"]);
 
     const worktreeDir = join(tempRoot, "t3-worktree-feature-1");
@@ -174,6 +178,9 @@ describe("office init and git/worktree project detection", () => {
       stderr: "pipe",
     });
     expect(wt.exitCode).toBe(0);
+    for (const file of ["AGENTS.md", "CLAUDE.md", ".agents/skills", ".claude/skills"]) {
+      expect(existsSync(join(worktreeDir, file))).toBe(false);
+    }
 
     // Both detectCwdProject and normalizeProject resolve the worktree back to mainRepo
     mkdirSync(join(worktreeDir, "subdir"), { recursive: true });

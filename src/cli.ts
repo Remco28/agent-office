@@ -132,10 +132,11 @@ function declaredRole(opts: Opts): string | null {
 function help(): string {
   return `agent-office — local working memory for coding agents
 
-  office init [path]          set up a project repo for Agent Office: creates a
+  office init [path]          set up this lead checkout locally. Creates a
                               local git repo if needed, links skills, adds the
-                              startup section to AGENTS.md unless it has one,
-                              and links CLAUDE.md to it if there is none.
+                              startup section to an untracked AGENTS.md,
+                              and links a missing CLAUDE.md when possible.
+                              Never commit generated setup. Keep project rules.
                               Run again later, it replaces its own section when
                               the office's wording has changed (begin says when)
                               and returns the old text.
@@ -147,7 +148,9 @@ function help(): string {
                               never writes to git's config and never hides
                               anything from git
   office begin [--project <path>] --by <agent>
-                              start a session from inside the project's repo (or
+                              only the human-facing lead uses Office. Workers
+                              and reviewers skip all reads and writes. Start
+                              a session from inside the project's repo (or
                               any worktree of it): the project is taken from the
                               folder. One agent works in one repository. Use
                               --project where the folder gives no project (a

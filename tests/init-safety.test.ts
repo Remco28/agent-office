@@ -10,6 +10,7 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -187,7 +188,7 @@ describe("office init leaves the user's files alone", () => {
     writeFileSync(join(app, "CLAUDE.md"), "# notes\n");
     const result = initProject(app, { skillsPath: skills });
     expect(readFileSync(join(app, "CLAUDE.md"), "utf8")).toBe("# notes\n");
-    expect(result.warnings.join("\n")).toContain("add a line `@AGENTS.md`");
+    expect(result.warnings.join("\n")).toContain("office begin --by");
 
     const other = repo(join(root, "other"));
     writeFileSync(join(other, "CLAUDE.md"), "# notes\n@AGENTS.md\n");
@@ -296,7 +297,7 @@ describe("office init leaves the user's files alone", () => {
     expect(existsSync(join(app, "AGENTS.md"))).toBe(false);
   });
 
-  test("a git template that hides AGENTS.md is named, not passed over in silence", () => {
+  test("an existing ignore policy for generated setup is respected", () => {
     const tpl = join(root, "tpl");
     mkdirSync(join(tpl, "info"), { recursive: true });
     writeFileSync(join(tpl, "info", "exclude"), "AGENTS.md\nCLAUDE.md\n");
@@ -312,8 +313,9 @@ describe("office init leaves the user's files alone", () => {
     );
     expect(proc.exitCode).toBe(0);
     const warnings: string[] = JSON.parse(proc.stdout.toString());
-    expect(warnings.join("\n")).toContain("git ignores AGENTS.md");
-    expect(warnings.join("\n")).toContain("git ignores CLAUDE.md");
+    expect(warnings).toEqual([]);
+    expect(untracked(app)).not.toContain("AGENTS.md");
+    expect(untracked(app)).not.toContain("CLAUDE.md");
   });
 
   test("a link into a repository's subfolder is refused like the subfolder itself", () => {
@@ -421,7 +423,77 @@ describe("office init leaves the user's files alone", () => {
     git(main, "worktree", "add", "-q", "-b", "feat", wt);
     const result = initProject(wt, { skillsPath: skills });
     expect(result.message).toContain(realpathSync(wt));
-    expect(result.warnings.join("\n")).toContain("branch");
+    expect(result.warnings.join("\n")).toContain("off the branch");
+    expect(result.message).toContain("Keep Office setup local");
+    expect(result.warnings.join(" ")).not.toContain("Commit them");
+  });
+
+  test("local setup and repeat init preserve ignore files and never recommend staging", () => {
+    const app = repo(join(root, "app"));
+    const exclude = join(app, ".git", "info", "exclude");
+    const before = readFileSync(exclude, "utf8");
+    for (const repeat of [false, true]) {
+      const result = initProject(app, { skillsPath: skills });
+      expect(result.already_initialized).toBe(repeat);
+      expect(result.message).toContain("Never stage or commit");
+      expect(result.message).toContain("mixed files");
+      expect(result.message + result.warnings.join(" ")).not.toContain("git add -f");
+      expect(git(app, "diff", "--cached")).toBe("");
+      expect(readFileSync(exclude, "utf8")).toBe(before);
+      expect(existsSync(join(app, ".gitignore"))).toBe(false);
+    }
+  });
+
+  test("init preserves tracked rules and legacy tracked blocks, including unstaged edits", () => {
+    for (const legacy of [true, false]) {
+      const app = repo(join(root, String(legacy)));
+      const path = join(app, "AGENTS.md");
+      const rules = "# Team\n" + (legacy ? "<!-- agent-office -->\nold\n<!-- /agent-office -->\n" : "");
+      writeFileSync(path, rules);
+      git(app, "add", "AGENTS.md");
+      writeFileSync(path, rules + "Pending edit\n");
+      const before = git(app, "diff", "HEAD");
+      const result = initProject(app, { skillsPath: skills });
+      expect(result.warnings.join(" ")).toContain("Git tracks AGENTS.md");
+      expect(result.already_initialized).toBe(false);
+      expect(result.replaced_section).toBeNull();
+      expect(git(app, "diff", "HEAD")).toBe(before);
+      expect(git(app, "show", ":AGENTS.md")).toBe(rules);
+      expect(existsSync(join(app, "CLAUDE.md"))).toBe(false);
+    }
+  });
+
+  test("init does not resurrect missing indexed files or write through a tracked hard link", () => {
+    const app = repo(join(root, "missing"));
+    const files = ["AGENTS.md", "CLAUDE.md", ".agents/skills", ".claude/skills"];
+    for (const name of [".agents", ".claude"]) mkdirSync(join(app, name));
+    for (const file of files) writeFileSync(join(app, file), "owned");
+    git(app, "add", ...files);
+    for (const file of files) unlinkSync(join(app, file));
+    initProject(app, { skillsPath: skills });
+    for (const file of files) expect(lstatSync(join(app, file), { throwIfNoEntry: false })).toBeUndefined();
+
+    const hard = repo(join(root, "hard"));
+    writeFileSync(join(hard, "CLAUDE.md"), "team");
+    git(hard, "add", "CLAUDE.md");
+    linkSync(join(hard, "CLAUDE.md"), join(hard, "AGENTS.md"));
+    initProject(hard, { skillsPath: skills });
+    expect(readFileSync(join(hard, "CLAUDE.md"), "utf8")).toBe("team");
+  });
+
+  test("a fresh copy of the developer guide gets local links without a generated block", () => {
+    const app = repo(join(root, "source"));
+    const guide = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
+    writeFileSync(join(app, "AGENTS.md"), guide);
+    writeFileSync(join(app, ".gitignore"), readFileSync(join(ROOT, ".gitignore")));
+    git(app, "add", "AGENTS.md", ".gitignore");
+    git(app, "commit", "-qm", "guide");
+    const result = initProject(app, { skillsPath: skills });
+    expect(result.warnings).toEqual([]);
+    expect(realpathSync(join(app, ".agents/skills"))).toBe(skills);
+    expect(realpathSync(join(app, ".claude/skills"))).toBe(skills);
+    expect(readlinkSync(join(app, "CLAUDE.md"))).toBe("AGENTS.md");
+    expect(git(app, "status", "--porcelain")).toBe("");
   });
 
   test("a skills folder of the user's own is named, not passed over in silence", () => {

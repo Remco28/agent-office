@@ -332,18 +332,15 @@ export type SessionSummary = {
 
 /**
  * What a check-in is told when its repository's startup section is behind.
- * The agent is in its own repository and AGENTS.md is in git, so it runs the
- * refresh itself and says so; a visit that may not write only reports it.
+ * Only a lead may refresh local setup. Init protects tracked files.
  */
 export const STALE_SECTION_NOTE =
-  "the Agent Office section in this repository's AGENTS.md is older than the office's current wording, " +
-  "so the instructions you were given at the start are behind. Run `office init` here now: it replaces " +
-  "that section and nothing else. Then read the new section in AGENTS.md, work by it, and tell the human " +
-  "in your first reply that you refreshed it (the change shows in `git diff AGENTS.md`)";
+  "the Agent Office section in this repository's AGENTS.md is older than the office's current wording. " +
+  "Only the human-facing lead uses Office. Delegates must stop using Office and report to the lead. " +
+  "Lead: run `office init` here and read its result. Keep setup local. Flag any tracked block to the human.";
 export const STALE_SECTION_READONLY_NOTE =
   "the Agent Office section in this repository's AGENTS.md is older than the office's current wording. " +
-  "You were told not to change anything, so tell the human: `office init` here replaces that section " +
-  "and nothing else";
+  "Leave it alone and tell the human. Only the lead may refresh untracked setup with `office init`.";
 
 /** An open issue as a briefing lists it: enough to recognise it and add to it. */
 export type IssueLine = {

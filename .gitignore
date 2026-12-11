@@ -9,3 +9,10 @@ data/
 
 # Retired local coordination log from the two-agent experiment
 MULTI-AGENT-BOARD.md
+
+# Local Office links. Keep real project skill directories visible.
+/.agents/skills
+!/.agents/skills/
+/.claude/skills
+!/.claude/skills/
+/CLAUDE.md

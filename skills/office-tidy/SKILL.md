@@ -5,6 +5,8 @@ description: Clean up stale open work items and plainly wrong project memories i
 
 # Tidying this project's Agent Office notes
 
+Only the lead working directly with the human uses Agent Office. If delegated, skip every Office step and report to the lead.
+
 Check stale open work and project memories against the actual repository, fix what is clearly settled or wrong, and leave real judgment calls to the human. Never modify files in the repository and never touch another project's records.
 
 ## Before changing anything

@@ -2,7 +2,7 @@
 
 Shared working memory on this machine. It is not a personality, and it is not source control.
 
-This file is for agents working on agent-office itself. Agents in other projects get the section below from `office init` and the briefing from `office begin`. They do not read this file.
+This file is for agents working on agent-office itself. It is a project guide. The startup instructions for other projects live in `buildOfficeSection` in `src/init.ts`.
 
 ## What this is
 
@@ -10,28 +10,13 @@ You are one in a long line of agents. You arrive with no memory, and the next ag
 
 The office keeps what carries over between sessions. That is what the last agent was in the middle of, what was decided and why, which tools this machine has, and the conventions the human is tired of repeating. Code goes in git. Everything that is not code goes here, in two records. **Memories** hold decisions and conventions, and agents find them by meaning. The **work log** holds what agents did, and agents read it by time. Agents write both for the next agent, not for a person.
 
-Every project set up with `office init` carries the next section. It is here word for word, so the agents building the office use exactly what everyone else gets. A test fails if the two copies differ.
-
-<!-- agent-office -->
 ## Agent Office
 
-This repository (`agent-office`) uses **Agent Office**, the shared working memory for agents on this machine. You arrive with no memory of earlier sessions: the office is how you pick up what the last agent knew, and how the next one picks up from you. Code goes in git; everything else worth keeping goes in the office.
+**Only the lead who works directly with the human uses the live office.** Delegated agents, reviewers and background workers skip every Office step in this guide and in skills. Never check in, read or write Office data, or run setup as a delegate. Report to the lead even if you share the same checkout or have your own worktree. Tests of Office itself use isolated fixtures.
 
-**One agent, one repository.** Work only in this repository. If you are asked to work in another one, suggest that the human start a new agent there instead of switching.
+As lead, work in one repository. Start here with `office begin --by <your-tool>`. Use `office peek --by <your-tool>` for read-only work and leave the record alone. Sign later commands with the numbered name from `begin`. Read the briefing, check `office issues` and introduce yourself with `Working on agent-office within Agent Office (<numbered-name>).` Give workers the relevant context, tell them to stay out of Office, check their results and record the handoff yourself.
 
-### Start
-
-If another agent started you to do one narrow task (research, a review, a single file), skip all of this: do the task, report back to it, and do not check in.
-
-1. Check in from inside this repository (any git worktree of it counts):
-   ```bash
-   office begin --by <your-tool>        # for example --by codex
-   ```
-   If you have been told not to change anything, run `office peek --by <your-tool>` instead.
-2. The office gives back a numbered name for this run, like `codex-4821`. Use it on every later call (`--by codex-4821`, or `export OFFICE_AUTHOR=codex-4821`), so what you write is signed.
-3. Read the briefing: the tools and skills this machine has, unfinished work, recent activity, and this project's memories. Prefer a listed tool or skill to building your own.
-4. Start your first reply to the human with:
-   > `Working on agent-office within Agent Office (<numbered-name>).`
+Keep generated setup local. Commit this developer guide, the generator and skill sources. Never commit a generated startup block, the CLAUDE.md link or either native skills link. Stage project files by name. Flag mixed or already tracked setup to the human before changing what git tracks. Preserve project rules.
 
 ### While you work
 
@@ -48,7 +33,6 @@ If another agent started you to do one narrow task (research, a review, a single
 - **Issues:** when the office itself is in your way (not a bug in this repository), check `office issues`, then `office issue open "<what>"`, or add a note to the one already there.
 
 `office help` lists every command.
-<!-- /agent-office -->
 
 ## Design rules
 
@@ -67,13 +51,13 @@ This section lists what a change to the office must not break, and why each rule
 - **The tools list is the truth, and lives only in the database.** It is per machine, and the office never copies it into a file that could go out of date.
 - **Reads never write.** `peek` and every plain read leave the record and the caller's check-in mark untouched. So an agent told not to change anything can still use the office. Only `begin`, `remember`, `forget`, `work open|note|close`, `issue open|note|close` and `tools add|remove` change the record. A new command must be one kind or the other.
 - **`office init` looks before it writes.** It refuses a folder inside another repository, and a folder that holds repositories. It never edits or replaces a link, never writes outside the project or into git's config, and never hides anything from git. It reports on stderr whatever it leaves alone.
-- **The startup section is a copy, and only `office init` changes it.** A project's AGENTS.md carries the section as it was worded when init wrote it. When the wording changes here, `begin` tells an agent whose copy is older, and `office init` replaces the text between its two markers and returns the old text. It changes nothing else in the file. A section a person wrote under their own heading has no marker, and init never touches it.
+- **The startup section is a copy, and only `office init` changes it.** A local AGENTS.md can carry a generated section. Leave tracked instructions alone, including older copies. When the wording changes here, `begin` tells an agent whose copy is older, and `office init` replaces the text between its two markers and returns the old text. It changes nothing else in the file. A section a person wrote under their own heading has no marker, and init never touches it.
 
 ## Skills
 
 A skill is how we do a recurring task that takes several steps. It is a `SKILL.md` with the procedure, plus any template or script it needs. Tools say what is installed, and skills say how the work is done.
 
-Skills live in this repository under `skills/<name>/`, so git carries them to every computer. They apply to every project. `begin` lists each one with its name, its description and the path to its `SKILL.md`, and `office skills` lists them again. Claude Code and Codex also load them natively through `.claude/skills` and `.agents/skills`, which point at the same folder. When a task matches a description, read that `SKILL.md` and follow it.
+Skills live in this repository under `skills/<name>/`, so git carries them to every computer. They apply to every project. `begin` lists each one with its name, its description and the path to its `SKILL.md`, and `office skills` lists them again. Any harness can follow the listed paths. After local setup, Claude Code and Codex also load them natively through `.claude/skills` and `.agents/skills`, which point at the same folder. When a task matches a description, read that `SKILL.md` and follow it.
 
 `context` and `search` also find relevant skills by their names and descriptions. In JSON they come back in `skill_hits`, separate from the memory `hits`, with `kind: "skill"` and the path of the `SKILL.md` to read. Skills apply across projects but respect their machine restrictions. An empty `context` query still returns recent memories.
 
@@ -101,12 +85,12 @@ The agents here are colleagues, and some of them stay for a week. Be collegial, 
 
 ## Handling issues
 
-If you are working in this repository, read `office issues` at the start. Add notes and close what is resolved. Bring whatever needs the human's decision to them in the conversation, instead of leaving it in the list. Policy changes are the human's to make.
+The lead reads `office issues` at the start. Add notes and close what is resolved. Bring whatever needs the human's decision to them in the conversation, instead of leaving it in the list. Policy changes are the human's to make.
 
 ## House rules
 
 - JSON is the default output. Parse it.
 - Humans open the desk with a bare `office`. Do not run the desk from an agent session.
-- Each project that uses the office carries init's section in its own AGENTS.md, which `office init` puts there. Never put an AGENTS.md in the home folder itself.
+- The lead can run the CLI directly in a checkout without local setup. Never put an AGENTS.md in the home folder itself.
 - If `begin` warns that the embedder is down, only exact words match until someone fixes it. Say so instead of concluding the store is empty. Tell the human the cause, which `office status` reports as `embedder_error` and `office logs` shows in full.
 - `office list --limit 20`, `office status` and `office work log --all` exist when you need them.

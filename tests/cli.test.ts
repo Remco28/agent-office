@@ -117,7 +117,7 @@ describe("CLI and daemon integration", () => {
     writeFileSync(path, readFileSync(path, "utf8").replace(/^If another agent started you.*\n\n/m, ""));
 
     const begun = await cli(["begin", "--by", "test-1111"], {}, repo);
-    expect(begun.section_note).toContain("Run `office init` here now");
+    expect(begun.section_note).toContain("run `office init` here");
     expect(lastStderr).toContain("older than the office's current wording");
     // a visit told not to change anything reports it and is not told to run init
     expect((await cli(["peek"], {}, repo)).section_note).toContain("tell the human");
