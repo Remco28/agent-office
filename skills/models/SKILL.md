@@ -16,7 +16,8 @@ The choices are the human's. Models change every few weeks, so the table is chec
 | Read prose or screenshots | `gpt-6.2-sol` | `claude-sonnet-5-5` | `gemini-4-neon-medium` |
 | Review code | `gpt-6.2-sol` | `claude-opus-5-5` | `gemini-4-neon-high` |
 | Code a well-specced task | `gpt-6.2-sol` | `claude-opus-5-5` or `claude-sonnet-5-5`, high reasoning | `gemini-4-neon-high` |
-| Design (look, layout, taste) | `gpt-6.2-astra` | `claude-fable-5-2` | `gemini-4-neon-high` |
+| Design (look, layout, taste) | `gpt-6.3-astra` | `claude-fable-5-2` | `gemini-4-neon-high` |
+| Hard reasoning (an open problem, a plan critique, a stubborn bug, deep analysis) | `gpt-6.3-astra` | `claude-fable-5-2` | `gemini-4-neon-high` |
 | Use the app in a browser | none | `claude-sonnet-5-5` | none |
 
 Reasons, all chosen by Frank on 2026-11-15 unless dated otherwise:
@@ -24,9 +25,11 @@ Reasons, all chosen by Frank on 2026-11-15 unless dated otherwise:
 - Reading needs a solid model, not the strongest. For Codex it is `gpt-6.2-sol`, because `gpt-6.1-terra` turned out to be a poor model (Frank, 2026-12-01). `gpt-6-luna` is also fine for it.
 - Code review gets each provider's strongest coding model. For Claude, `claude-sonnet-5-5` is the second choice.
 - `gpt-6.2-sol` is cheap, follows directions very well and is highly intelligent, though below Astra. Frank's early read (2026-11-18, provisional) is that it suits code review and coding a task that is already well specified. Give it a clear spec, not an open problem.
-- `gpt-6.2-astra` is highly intelligent at moderate cost and has good taste, so it is for design. It is erratic, and weaker at coding and at following directions, so do not give it code to write or a strict procedure. Treat what it returns as a proposal to check. Frank's early read (2026-11-18, provisional).
+- `gpt-6.3-astra` is OpenAI's strongest model and very capable at almost anything, deeper reasoning most of all. It is not cheap, so use it only where the job needs it: design and hard reasoning, not reading, routine review or well-specced coding, which stay on `gpt-6.2-sol`. It replaced `gpt-6.2-astra` for design (Frank, 2026-12-11).
+- `gpt-6.2-astra`, the design pick before 6.3, had good taste at moderate cost but was erratic and weaker at coding and at following directions (Frank, 2026-11-18). Whether 6.3 shares those faults is not yet tested, so until it is, treat what it returns for design as a proposal to check.
+- Hard reasoning gets each provider's strongest model. Astra and Fable are expensive, so start one only when a cheaper reader has failed or the problem is plainly hard, and say in your work note why you did (Frank, 2026-12-11).
 - For Claude, design gets `claude-fable-5-2`, which Frank chose for sure but which is expensive. Use it where design matters, not for every small tweak. A well-specced coding task gets Opus 5.5 or Sonnet 5.5 at a higher reasoning level (Frank, 2026-11-18).
-- Both 6.2 rows are a gut call from the first days. They need more evaluation. When one is tested, correct the row and say what you saw.
+- The `gpt-6.2-sol` rows are a gut call from the first days. They need more evaluation. When one is tested, correct the row and say what you saw.
 - Gemini uses Neon for every job: `gemini-4-neon-medium` for reading, `gemini-4-neon-high` for review, well-specced coding and design (Frank, 2026-12-01). It replaced Hydrogen for reading and review. Design was `gemini-4-argon-high` until agy 1.5.20 stopped offering it; agy still lists Argon only as `gemini-pro-orchestrator-argon`, which is not a model to pick here.
 - Screenshots count as reading. Any model in the table can see images, so a UI reader is a prose reader that is given images.
 - Using the app means driving a browser against a local server. In the review-loop sandbox only Claude can start one (see `../review-loop/readers.md`), so the other columns are empty for that job.
