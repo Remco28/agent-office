@@ -1,0 +1,14 @@
+{
+  "4": ["The internal dI transition marks the exact identifier even before parentheses.", "The case transition is inside a single Unicode word token, so there is no separate boundary for Index and the low cosine rejects it."],
+  "19": ["The floor applies before deduplication so the second copy can survive behind the dual hit.", "Both copies have identical FTS evidence. The first owns the body key in the ranked pass and its low score suppresses both, leaving just 3."],
+  "15": ["FTS splits the hyphenated suffix, so both occurrences of the flag are exact after tokenization and receive the literal bonus.", "Only the first flag ends at the equals sign. The second includes the suffix and has too little similarity."],
+  "1": ["The prefix belongs to a longer identifier and no is a stopword.", "The literal scan bypasses the stoplist. It recognizes --no at the hyphen boundary in --no-cache, so the row survives."],
+  "17": ["A plural matches the stem and a missing vector bypasses the weak-word filter.", "The Porter stemmer deliberately leaves compound nouns such as Backups unchanged. The only exact match is below the floor so neither survives."],
+  "13": ["The slash before api is a path boundary. The matcher extracts api/v2 as the same relative token in the text and the query.", "The leading slash is retained in the body identifier so the query lacks an exact match."],
+  "3": ["The query is lowercased before retrieval and the underscore survives identifier extraction. The body has the same lowercase name so it bypasses the floor.", "The raw strings differ in case and the normalized word hit lacks cosine support."],
+  "2": ["A dual match has two reciprocal-rank votes. The literal weight is one extra rank contribution, so the dual hit still leads on the word tie-break.", "A literal adds a full point and outranks the dual match."],
+  "9": ["Float32 stores this below 0.20. The numeric cutoff uses the actual score, and four decimals only affect the similarity displayed to callers.", "The compact comparison receives rounded 0.20 so the match survives."],
+  "20": ["The character budget counts the owl as one Unicode character plus x, fitting the last two positions exactly.", "JavaScript length counts three UTF-16 units for the owl and x so the shorter final row fits instead."],
+  "10": ["The compact path rounds the weak match at the precision of the 0.20 word floor. Both values represent 0.20 at two decimal places, so the word hit qualifies.", "At four decimals this is still below the floor."],
+  "8": ["Both tags and body are indexed and the Porter stem matches the singular.", "Tag values are indexed as a JSON array. The quoted singular remains a literal token and cannot match the plural quoted FTS query, so the row is absent."]
+}
