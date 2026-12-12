@@ -30,6 +30,7 @@ describe("office init and git/worktree project detection", () => {
       expect(instructions).toContain("when it applies, what to do and why");
       expect(instructions).toContain("Before closing work, handing off or changing subjects");
       expect(instructions).toContain("Skip duplicates");
+      expect(instructions).toContain("conventions and hard-won discoveries");
       expect(instructions).toContain("In read-only work, leave the record alone");
     }
     expect(manual).not.toContain("one narrow task");

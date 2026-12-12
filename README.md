@@ -144,7 +144,7 @@ This read returns up to three complete memories from this project and the rules 
 
 ### Remembering a decision
 
-When the human settles a decision, corrects an assumption, expresses a lasting preference or rules out an approach, the lead checks `office search` for an existing record. Skip duplicates and leave tentative ideas out. Include the situation, decision and reason in plain language. Keep a distinctive identifier if it matters. For instance, a lead might have saved this decision months earlier.
+When the human settles a decision, corrects an assumption, expresses a lasting preference or rules out an approach, the lead checks `office search` for an existing record. Useful conventions and hard-won discoveries also belong in memory. Skip duplicates and leave tentative ideas out. Include the situation, decision and reason in plain language. Keep a distinctive identifier if it matters. For instance, a lead might have saved this decision months earlier.
 
 ```bash
 office remember "Exclude .cache from backups. Restoring stale thumbnails can show photos that were already deleted."
