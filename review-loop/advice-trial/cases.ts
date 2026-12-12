@@ -5,7 +5,7 @@ const { openDb } = await import("../../src/db");
 const { remember, taskContext } = await import("../../src/memory");
 type Row = [body: string, cosine: number | null, tags?: string[]];
 type Case = [query: string, rows: Row[], expected: string, limit?: number];
-const cases: Case[] = [
+const cases: Case[] = process.argv.includes("--harder") ? (await import("./harder")).harder : [
   ["--no", [["Use --no-cache.", 0.12]], ""],
   ["run --dry-run", [["Invoke --dry-run.", 0.06], ["run tests", 0.84]], "2,1"],
   ["OFFICE_HOME", [["Set office_home", 0.08]], "1"],

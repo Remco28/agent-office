@@ -1,0 +1,21 @@
+// Same row conventions as cases.ts. The proposed output is an assertion to review.
+export const harder: [string, [string, number | null, string[]?][], string, number?][] = [
+  ["backup cache", [["backup backup backup", .27], ["cache", .27], ["backup", .27]], "2,1,3"],
+  ["restore index", [["restore index stable", .28], ["restore", .22], ["index", .28], ["index", .24]], "1,2,3"],
+  ["notes", [["notes notes notes notes", .26], ["notes", .25], ["a", .21, ["notes","notes"]]], "1,3,2"],
+  ["output", [["output brief", .31], ["output output", .3], ["output", .32]], "3,2,1"],
+  ["image backup", [["image", .46], ["backup", .5], ["backup image", .36], ["backup rendered", .25], ["backup pending", .24]], "1,2,3"],
+  ["schedule logs", [["old logs", .29], ["schedule reports", .29], ["schedule", .29], ["log log log log log", .29]], "4,3,1"],
+  ["export layout", [["export", .42], ["layout", .43], ["export layout", .41]], "2,3,1"],
+  ["sync", [["sync", .31], ["sync sync sync", .32], ["sync sync", .33]], "2,3,1"],
+  ["review", [["review sentence", .28], ["x", .28, ["review"]], ["review", .27]], "3,1,2"],
+  ["café", [["cafe\u0301", .25], ["caffè", .25]], "1"],
+  ["archived", [["archives", .25], ["archiving", .25], ["archive", .25]], "1,2,3"],
+  ["relational", [["relate", .22], ["relations", .25], ["related", .25]], "1,2,3"],
+  ["query", [["queries", .23], ["queried", .23], ["querying", .23]], "1,2,3"],
+  ["generously", [["generous", .22], ["generosity", .26], ["general", .27]], "1,2"],
+  ["organization", [["organize", .22], ["organ", .25], ["organizational", .28]], "1,2"],
+  ["các", [["cac", .25], ["cấc", .27]], "1,2"],
+  ["export draft", [["export files", .25], ["export", .22], ["draft", .27], ["report", .28], ["another", .25]], "3,2,1"],
+  ["cache", [["cache", .19995], ["cache cache", .19994999]], "1"],
+];
