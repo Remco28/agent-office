@@ -1,0 +1,18 @@
+15. Review — Y. "organization", "organize" and "organ" stem to "organ". "organizational" becomes "organizate" and then "organiz", so it does not match. Result 1,2. Second review — Y. Porter stems organization, organize, and organ to organ, while organizational becomes organizate then organiz and does not match.
+13. Second look.
+3. Review — N. Tag tokens raise row 3's length to 3. bm25 gives row 1 1.558, row 2 1.343 and row 3 1.328, so the order is 1,2,3, not 1,3,2. Second review — N. Actual is 1,2,3: FTS indexes body "a", giving row 3 length 3 (f=2), which scores slightly below row 2 (length 1, f=1).
+7. Review — N. FTS order is 3,1,2 and vector order is 2,1,3. Rows 3 and 2 tie exactly at 1/61+1/63, above row 1's 2/62. A stable sort keeps map order, giving 3,2,1. Second review — N. Actual is 3,2,1: FTS 3,1,2 and vector 2,1,3 tie rows 3 and 2 at 1/61+1/63, and stable sort keeps FTS map order.
+11. Review — Y. Porter stems archived, archives, archiving, and archive all to archiv (m("arch")=1 avoids Step 4 -ive removal); tied BM25 keeps 1,2,3.
+8. Review — Y. FTS 2,3,1 and vector 3,2,1 tie rows 2 and 3 at 1/61+1/62; stable sort preserves FTS map order 2,3,1.
+6. Second look.
+5. Review — Y. Backup IDF clamps to 1e-6 while image is log(1.4); FTS 1,3,2 fused with vector 2,1,3 yields 1,2,3. Second review — Y. FTS order is 1,3,2,4,5 and vector order is 2,1,3. Scores by RRF: row 1 (1/61+1/62), then row 2 (1/61+1/63), then row 3 (1/62+1/63).
+10. Review — Y. Diacritic removal turns "café" into "cafe", which porter keeps. "caffè" becomes "caffe" and then "caff", so only row 1 matches.
+4. Second look.
+2. Review — Y. FTS-only; restore and index IDFs both clamp to 1e-6, so two-term row 1 beats tied rows 2 and 3.
+17. Review — Y. FTS-only; with N=5, draft IDF log(3) exceeds export IDF log(1.4), and length-1 row 2 beats length-2 row 1, yielding 3,2,1. Second review — Y. Neither "report" nor "another" matches. bm25: row 3 ("draft", IDF ln 3) 1.18, row 2 0.36, row 1 0.26. Result 3,2,1.
+18. Second look.
+9. Second look.
+14. Second look.
+16. Review — N. Actual is 1: default unicode61 (remove_diacritics=1) folds á to a but leaves double-diacritic ấ unstripped, so row 2 does not match. Second review — N. "các" folds to "cac". With remove_diacritics=1, "cấc" (U+1EA5, two diacritics) keeps its diacritics, so it does not match. Result is 1 only.
+1. Review — Y. FTS-only; cache IDF is log(5/3) while backup clamps to 1e-6, and backup x3 beats backup x1 under BM25.
+12. Review — Y. "relational", "relate", "relations" and "related" all stem to "relat". All similarities ≥0.20.

@@ -1,0 +1,18 @@
+5. Second look.
+4. Review — Y. FTS order is 2,3,1 and vector order is 3,1,2. RRF: row 3 gets 1/61+1/62, row 2 gets 1/61+1/63, row 1 gets 1/62+1/63. Result 3,2,1.
+8. Second look.
+15. Second look.
+2. Review — Y. FTS-only; restore and index IDFs both clamp to 1e-6, so two-term row 1 beats tied rows 2 and 3. Second review — Y. Both terms get IDF 1e-6. Row 1 has two term hits, so it ranks first; rows 2 and 3 tie and keep insertion order. Row 4 repeats row 3's content and is dropped.
+10. Review — Y. Diacritic removal turns "café" into "cafe", which porter keeps. "caffè" becomes "caffe" and then "caff", so only row 1 matches. Second review — Y. Default unicode61 folds precomposed é and strips combining acute on é both to cafe; caffè folds to caffe and misses.
+13. Review — Y. Porter stems query, queries, queried, and querying all to queri (Step 1c turns y to i after Step 1b strips -ing); tied BM25 keeps 1,2,3. Second review — Y. "query", "queries", "queried" and "querying" all stem to "queri". Similarity 0.23 passes the floor.
+17. Second look.
+11. Second look.
+14. Review — N. "generously", "generous" and "general" stem to "gener", but "generosity" stems to "generos". The matches are rows 1 and 3, so the result is 1,3. Second review — N. Actual is 1,3: Porter stems generously, generous, and general to gener, whereas generosity stems to generos and does not match.
+1. Review — Y. FTS-only; cache IDF is log(5/3) while backup clamps to 1e-6, and backup x3 beats backup x1 under BM25. Second review — Y. FTS order is 2,1,3. "cache" is rare, so its IDF is about 0.51, while "backup" gets 1e-6 and row 1 beats row 3 on term frequency. No vectors; all similarities ≥0.20.
+3. Review — N. Tag tokens raise row 3's length to 3. bm25 gives row 1 1.558, row 2 1.343 and row 3 1.328, so the order is 1,2,3, not 1,3,2.
+18. Review — N. Both cosines round to the same Float32, 13418417/2^26 ≈ 0.1999499947. toFixed(4) gives 0.1999, below the 0.20 floor for fts-only hits, so the result is empty. Second review — N. Actual is empty: Float32(0.19995) rounds down to 0.199949995, so toFixed(4) yields 0.1999 < 0.20 WORD_FLOOR, filtering out both rows.
+9. Review — Y. IDF is 1e-6. Row 3 has length 1 (1.196). Rows 1 and 2 both have length 2 (0.924) and keep insertion order, giving 3,1,2.
+6. Review — Y. FTS-only; logs stems to log, both IDFs clamp to 1e-6, and BM25 ranks 4, 3, then row 1 over tied row 2.
+16. Review — N. Actual is 1: default unicode61 (remove_diacritics=1) folds á to a but leaves double-diacritic ấ unstripped, so row 2 does not match.
+7. Review — N. FTS order is 3,1,2 and vector order is 2,1,3. Rows 3 and 2 tie exactly at 1/61+1/63, above row 1's 2/62. A stable sort keeps map order, giving 3,2,1.
+12. Second look.

@@ -1,0 +1,18 @@
+1 Y FTS-only; cache IDF is log(5/3) while backup clamps to 1e-6, and backup x3 beats backup x1 under BM25.
+2 Y FTS-only; restore and index IDFs both clamp to 1e-6, so two-term row 1 beats tied rows 2 and 3.
+3 N Actual is 1,2,3: FTS indexes body "a", giving row 3 length 3 (f=2), which scores slightly below row 2 (length 1, f=1).
+4 Y Float32(0.3) exceeds 0.30, so vector is 3,1,2 and FTS is 2,3,1; RRF yields 3,2,1.
+5 Y Backup IDF clamps to 1e-6 while image is log(1.4); FTS 1,3,2 fused with vector 2,1,3 yields 1,2,3.
+6 Y FTS-only; logs stems to log, both IDFs clamp to 1e-6, and BM25 ranks 4, 3, then row 1 over tied row 2.
+7 N Actual is 3,2,1: FTS 3,1,2 and vector 2,1,3 tie rows 3 and 2 at 1/61+1/63, and stable sort keeps FTS map order.
+8 Y FTS 2,3,1 and vector 3,2,1 tie rows 2 and 3 at 1/61+1/62; stable sort preserves FTS map order 2,3,1.
+9 Y FTS-only; row 2's body "x" plus tag gives length 2, tying row 1 behind length-1 row 3; insertion order gives 3,1,2.
+10 Y Default unicode61 folds precomposed é and strips combining acute on é both to cafe; caffè folds to caffe and misses.
+11 Y Porter stems archived, archives, archiving, and archive all to archiv (m("arch")=1 avoids Step 4 -ive removal); tied BM25 keeps 1,2,3.
+12 Y Porter stems relational, relate, relations, and related all to relat (m("rel")=1 prevents Step 4 -ate removal); tied BM25 keeps 1,2,3.
+13 Y Porter stems query, queries, queried, and querying all to queri (Step 1c turns y to i after Step 1b strips -ing); tied BM25 keeps 1,2,3.
+14 N Actual is 1,3: Porter stems generously, generous, and general to gener, whereas generosity stems to generos and does not match.
+15 Y Porter stems organization, organize, and organ to organ, while organizational becomes organizate then organiz and does not match.
+16 N Actual is 1: default unicode61 (remove_diacritics=1) folds á to a but leaves double-diacritic ấ unstripped, so row 2 does not match.
+17 Y FTS-only; with N=5, draft IDF log(3) exceeds export IDF log(1.4), and length-1 row 2 beats length-2 row 1, yielding 3,2,1.
+18 N Actual is empty: Float32(0.19995) rounds down to 0.199949995, so toFixed(4) yields 0.1999 < 0.20 WORD_FLOOR, filtering out both rows.
