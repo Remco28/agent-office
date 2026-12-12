@@ -17,8 +17,10 @@ Whatever the size of the job:
 
 1. **Run the checks you can run yourself first.** This is step 0.
 2. **Confirm the rules with the person who knows.** This is step 1.
-3. **Before you stop, have the disposition auditor check your ratings and where each finding came from.** The cast describes it. In the light review, below, its step 5 takes the place of this. Peer design review has no code or ratings to audit.
-4. **Hand it to the human at the end**, and show them each round on a page they can take in at a glance, as [`human-page.md`](human-page.md) describes. In the light review, a short account in the chat is enough. In peer design review, `SYNTHESIS.md` and a short account in the chat take its place.
+3. **Form your own judgment first.** Before reading peer feedback, record your initial position and why you hold it. If you change your mind, explain which evidence changed it.
+4. **Prefer direct verification.** When you can reasonably test a claim, do so even if independent reviewers agree. Record what you checked and what happened.
+5. **Before you stop, have the disposition auditor check your ratings and where each finding came from.** The cast describes it. In the light review, below, its step 5 takes the place of this. Peer design review has no code or ratings to audit.
+6. **Hand it to the human at the end**, and show them each round on a page they can take in at a glance, as [`human-page.md`](human-page.md) describes. In the light review, a short account in the chat is enough. In peer design review, `SYNTHESIS.md` and a short account in the chat take its place.
 
 **Agree the stakes with the human first.** The stakes are what the thing is, who relies on it, and what a failure would cost them. They set the size of the cast and the number of rounds, and they decide when to stop.
 
@@ -94,7 +96,7 @@ If no profile fits, that is normal. Copy the closest one, replace its cast, and 
 
 | Tier | Test | Do |
 |---|---|---|
-| **1, verified** | Two or more **independent** readers, or checked against the artifact, including by reproducing it yourself | Fix it. File an *old* one instead, as described below |
+| **1, verified** | A direct check confirms the finding. When a direct check is impractical, two or more **independent** readers agree and you record why you could not check it directly. | Fix it. File an *old* one instead, as described below |
 | **2** | One reader, and checkable against an outside source | Give a second agent the finding and the source, and tell it to *kill* the finding. If the finding survives, it is tier 1. If it dies, record why |
 | **3** | Taste, framing, tone | Collect it for the human. Don't act on it |
 | **0** | Caused by how you showed it, such as a rendering, an extract or a screenshot | Reject it, out loud, after checking the real artifact |
