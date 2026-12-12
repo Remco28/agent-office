@@ -15,7 +15,7 @@ import {
   setActive,
 } from "../src/session";
 import { upsertTool } from "../src/tools";
-import { noteWork, openWork } from "../src/work";
+import { closeWork, noteWork, openWork } from "../src/work";
 import { tempDb } from "./helpers";
 
 describe("session", () => {
@@ -60,6 +60,54 @@ describe("session", () => {
     const result = await briefing(db, fakeEmbedder(), { cwdProject: "nothing-here" });
     expect(result.memories).toEqual([]);
     expect(result.note).toContain("nothing recorded");
+  });
+
+  test("memory review counts closed items in the current project, including one with no memories", async () => {
+    const db = tempDb();
+    dbs.push(db);
+    const project = "/p/alpha";
+    const read = (readonly = false) => briefing(db, null, { cwdProject: project, readonly });
+    for (let i = 0; i < 9; i++) closeWork(db, openWork(db, { project, title: "done" }).id);
+    closeWork(db, openWork(db, { project: "/p/beta", title: "elsewhere" }).id);
+    closeWork(db, openWork(db, { title: "unclaimed" }).id);
+    const open = openWork(db, { project, title: "still going" });
+    noteWork(db, open.id, { text: "progress" });
+    await remember(db, null, { project, content: "all projects", scope: "global" });
+    expect((await read()).note).toContain("nothing recorded");
+    closeWork(db, open.id);
+    const before = db.query("SELECT total_changes() AS n").get();
+    const peek = await read(true);
+    expect(peek.note).toBe("10 work items closed. No project memories on file.");
+    expect(db.query("SELECT total_changes() AS n").get()).toEqual(before);
+    expect((await read()).note).toContain("Consider whether a lasting decision was missed");
+    expect((await briefing(db, null)).note).toContain("no project declared");
+    expect((await briefing(db, null, { cwdProject: "/p/beta" })).note).toContain("nothing recorded");
+    await remember(db, null, { project, content: "new decision" });
+    expect((await read()).note).toBeNull();
+  });
+
+  test("memory review uses the latest local memory and close times beyond the notices preview", async () => {
+    const db = tempDb();
+    dbs.push(db);
+    const project = "/p/alpha";
+    const opts = { cwdProject: project, now: Date.parse("2026-12-12T12:00:00Z") };
+    const cutoff = "2026-11-08T12:00:00.000Z";
+    await remember(db, null, { project, content: "first decision" });
+    db.query("UPDATE memories SET created_at = ?").run("2026-10-01T12:00:00.000Z");
+    await remember(db, null, { project, content: "later decision" });
+    db.query("UPDATE memories SET created_at = ? WHERE content = 'later decision'").run(cutoff);
+    await remember(db, null, { project, scope: "global", content: "preference" });
+    await remember(db, null, { project: "/p/beta", content: "other project" });
+    expect((await briefing(db, null, opts)).note).toBeNull();
+    for (let i = 0; i < 13; i++) {
+      const item = openWork(db, { project, title: "work" });
+      closeWork(db, item.id);
+      db.query("UPDATE work_events SET created_at = ? WHERE work_id = ? AND kind = 'close'")
+        .run(i === 0 ? cutoff : "2026-11-09T12:00:00.000Z", item.id);
+    }
+    const result = await briefing(db, null, opts);
+    expect(result.notices).toHaveLength(BRIEFING_NOTICES);
+    expect(result.note).toContain("12 work items closed since the last project memory, saved 34d ago");
   });
 
   test("a briefing with no project hands over nothing project-specific", async () => {

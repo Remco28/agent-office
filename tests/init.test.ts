@@ -26,7 +26,12 @@ describe("office init and git/worktree project detection", () => {
     expect(manual).toContain("Skip setup, check-in, reads and writes");
     expect(manual).toContain("Never stage or commit");
     expect(manual).toContain("office context --task");
-    expect(manual).toContain("when it applies, what to do and why");
+    for (const instructions of [manual, guide]) {
+      expect(instructions).toContain("when it applies, what to do and why");
+      expect(instructions).toContain("Before closing work, handing off or changing subjects");
+      expect(instructions).toContain("Skip duplicates");
+      expect(instructions).toContain("In read-only work, leave the record alone");
+    }
     expect(manual).not.toContain("one narrow task");
   });
 

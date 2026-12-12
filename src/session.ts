@@ -40,6 +40,7 @@ export const BRIEFING_MEMORIES = 6;
 export const BRIEFING_WORK = 10;
 export const BRIEFING_PREFERENCES = 12;
 export const BRIEFING_NOTICES = 10;
+const MEMORY_REVIEW_CLOSES = 10;
 /** Open issues a briefing lists; the rest are counted, and `office issues` has them. */
 export const BRIEFING_ISSUES = 5;
 /** Sessions a briefing names: the ones seen recently, at most this many. */
@@ -447,6 +448,24 @@ export type Briefing = {
   note: string | null;
 };
 
+/** A cue for the lead, never a claim that a decision was missed. Only the
+ * retained work log and project memories count. Neither has a review flag. */
+function memoryNote(db: Database, project: string | null, now: number, readOnly: boolean): string | null {
+  if (!project) return NO_PROJECT_NOTE;
+  const { latest, closed } = db.query(`
+    SELECT latest, (
+      SELECT COUNT(DISTINCT w.id) FROM work w JOIN work_events e ON e.work_id = w.id
+      WHERE w.project = ? AND e.kind = 'close' AND (latest IS NULL OR e.created_at > latest)
+    ) AS closed
+    FROM (SELECT MAX(created_at) AS latest FROM memories WHERE project = ? AND scope = 'project')
+  `).get(project, project) as { latest: string | null; closed: number };
+  if (closed < MEMORY_REVIEW_CLOSES) return latest ? null : `nothing recorded for ${project} yet`;
+  const summary = latest
+    ? `${closed} work items closed since the last project memory, saved ${formatAgo(latest, now)}.`
+    : `${closed} work items closed. No project memories on file.`;
+  return readOnly ? summary : `${summary} Consider whether a lasting decision was missed. If nothing is missing, skip this.`;
+}
+
 /**
  * Everything a fresh session should have before it starts work: the tools it
  * has, the preferences that apply everywhere, the work nobody finished, and
@@ -500,12 +519,6 @@ export async function briefing(
     similarity: null,
     via: "recent",
   }));
-  let note: string | null = null;
-  if (!memories.length) {
-    note = scope.project
-      ? `nothing recorded for ${scope.project} yet`
-      : NO_PROJECT_NOTE;
-  }
   // Unfinished work is project-specific in the same way memories are. With no
   // project named the office does not hand over every project's loose ends —
   // but it is not silent either: the items filed with no project at all belong
@@ -602,7 +615,7 @@ export async function briefing(
     notices_since: watermark,
     notices_note: !watermark && notices.length ? RECENT_ACTIVITY_NOTE : null,
     memories,
-    note,
+    note: memoryNote(db, scope.project, now, readOnly),
     issues_closed: closedSince(db, { author: scope.author, since: watermark }),
     sessions: shown.map((session) => ({
       author: session.author,

@@ -142,13 +142,19 @@ office context --task "Old pictures reappear after disaster recovery"
 
 This read returns up to three complete memories from this project and the rules that apply everywhere. Their combined text is limited to 1,500 characters, plus attribution, date and match details. It skips notes that do not fit and names the first one skipped. It can find older decisions and can repeat a decision from the briefing. Use `office search "backups"` for a broader lookup. Plain `office context` and `office search` also include relevant skills.
 
-Give a future search something to match. Include the situation, decision and reason in plain language. Keep a distinctive identifier if it matters. For instance, a lead might have saved this decision months earlier.
+### Remembering a decision
+
+When the human settles a decision, corrects an assumption, expresses a lasting preference or rules out an approach, the lead checks `office search` for an existing record. Skip duplicates and leave tentative ideas out. Include the situation, decision and reason in plain language. Keep a distinctive identifier if it matters. For instance, a lead might have saved this decision months earlier.
 
 ```bash
 office remember "Exclude .cache from backups. Restoring stale thumbnails can show photos that were already deleted."
 ```
 
-Use `office work` for progress and handoffs. Keep secrets out of queries and records.
+Before closing work, handing off or changing subjects, ask what the next lead would otherwise rediscover or make the human repeat. Save only what is missing and worth keeping. Use `office work` for progress. Keep secrets out of queries and records.
+
+`office begin` adds a short reminder to the briefing's `note` when the project log shows at least 10 items closed since the latest project memory. If there are no project memories, it counts all closed items still in this project's log. Global preferences have no effect on the count. Use `office work --all` to look back within this project if useful. `office peek` shows the same facts without asking for action.
+
+The reminder uses existing records and can repeat. Office cannot tell whether a lead already checked. If there is nothing worth saving, leave it alone.
 
 ### What a human should know
 
