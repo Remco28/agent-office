@@ -1,0 +1,24 @@
+9. Second look.
+5. Review — N. porter stems "signed" and "Signing" to "sign", so FTS hits. Similarity 0.23 ≥ 0.20, so row 1 is returned.
+15. Review — Y. FTS splits the hyphenated suffix, so both occurrences of the flag are exact after tokenization and receive the literal bonus.
+21. Unanimous review, 3/3 agree with high confidence — Y. limit 0 clamps to cap 1. Row 1 (1501 characters) exceeds the space and is skipped. Row 2 fills the cap.
+20. Review — Y. The character budget counts the owl as one Unicode character plus x, fitting the last two positions exactly.
+12. Unanimous review, 3/3 agree with high confidence — Y. row 2 is FTS position 1 and row 1 is vector position 1 (Float32 0.3 ≥ 0.30), so both score 1/61. FTS was inserted first and the sort is stable, giving 2,1. 0.29 passes the floor.
+18. Review — N. `identifiers` rejects `IDs` (trailing lowercase `s` fails `^[A-Z]{2,}\d*$`), so word-only 0.07 < 0.20 is dropped, returning empty.
+6. Unanimous review, 3/3 agree with high confidence — Y. Porter stems both `policy` and `policies` to `polici`, and 0.26 >= 0.20 passes the word floor, returning `1`.
+10. Unanimous review, 3/3 agree with high confidence — Y. The compact path rounds the weak match at the precision of the 0.20 word floor. Both values represent 0.20 at two decimal places, so the word hit qualifies.
+23. Unanimous review, 3/3 agree with high confidence — N. "by" is a stopword, so there are no FTS hits, and both vectors are null. Only row 1 has the "--by" literal, so the result is 1 only.
+11. Second look.
+4. Unanimous review, 3/3 agree with high confidence — N. The case transition is inside a single Unicode word token, so there is no separate boundary for Index and the low cosine rejects it.
+2. Unanimous review, 3/3 agree with high confidence — Y. A dual match has two reciprocal-rank votes. The literal weight is one extra rank contribution, so the dual hit still leads on the word tie-break.
+22. Second look.
+7. Second look.
+24. Second look.
+14. Review — Y. `identifiers` ignores surrounding `(` and `).`, so `docs/guide.md` matches literally and bypasses the 0.20 word floor, returning `1`.
+3. Review — Y. The query is lowercased before retrieval and the underscore survives identifier extraction. The body has the same lowercase name so it bypasses the floor.
+17. Review — N. The Porter stemmer deliberately leaves compound nouns such as Backups unchanged. The only exact match is below the floor so neither survives.
+13. Second look.
+16. Review — N. `clampLimit` floors 1.9 to 1, capping output to one hit (literal-boosted row 1), returning `1`.
+8. Second look.
+1. Unanimous review, 3/3 agree with high confidence — N. The literal scan bypasses the stoplist. It recognizes --no at the hyphen boundary in --no-cache, so the row survives.
+19. Second look.

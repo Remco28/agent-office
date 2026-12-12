@@ -1,0 +1,24 @@
+6. Review — Y. Porter stems both `policy` and `policies` to `polici`, and 0.26 >= 0.20 passes the word floor, returning `1`.
+7. Unanimous review, 3/3 agree with high confidence — N. unicode61 removes diacritics, so "résumé" matches "resume". 0.25 ≥ 0.20, so row 1 is returned.
+12. Review — Y. row 2 is FTS position 1 and row 1 is vector position 1 (Float32 0.3 ≥ 0.30), so both score 1/61. FTS was inserted first and the sort is stable, giving 2,1. 0.29 passes the floor.
+5. Second look.
+4. Second look.
+10. Second look.
+17. Second look.
+11. Unanimous review, 3/3 agree with high confidence — N. Vector ranking checks unrounded similarity >= 0.30, so 0.29999 is excluded and no FTS match exists, returning empty.
+22. Review — Y. FTS ranks row 2 above row 1 (row 1's match is in the tag, a column whose average length is 1/3, so it scores lower). The vector order is 3,2,1 (0.3 passes as Float32). Scores give 2 (1/61+1/62), then 1 (1/62+1/63), then 3 (1/61).
+9. Review — Y. Float32 stores this below 0.20. The numeric cutoff uses the actual score, and four decimals only affect the similarity displayed to callers.
+14. Unanimous review, 3/3 agree with high confidence — Y. `identifiers` ignores surrounding `(` and `).`, so `docs/guide.md` matches literally and bypasses the 0.20 word floor, returning `1`.
+15. Unanimous review, 3/3 agree with high confidence — Y. FTS splits the hyphenated suffix, so both occurrences of the flag are exact after tokenization and receive the literal bonus.
+23. Second look.
+21. Review — Y. limit 0 clamps to cap 1. Row 1 (1501 characters) exceeds the space and is skipped. Row 2 fills the cap.
+3. Unanimous review, 3/3 agree with high confidence — Y. The query is lowercased before retrieval and the underscore survives identifier extraction. The body has the same lowercase name so it bypasses the floor.
+2. Second look.
+1. Review — N. The literal scan bypasses the stoplist. It recognizes --no at the hyphen boundary in --no-cache, so the row survives.
+16. Second look.
+24. Unanimous review, 3/3 agree with high confidence — Y. `C++` yields single-char `c` (discarded from FTS), `C` fails `identifiers`, and 0.05 < 0.30 (no vector), returning empty.
+20. Unanimous review, 3/3 agree with high confidence — Y. The character budget counts the owl as one Unicode character plus x, fitting the last two positions exactly.
+13. Unanimous review, 3/3 agree with high confidence — Y. The slash before api is a path boundary. The matcher extracts api/v2 as the same relative token in the text and the query.
+19. Review — N. Both copies have identical FTS evidence. The first owns the body key in the ranked pass and its low score suppresses both, leaving just 3.
+8. Review — N. Tag values are indexed as a JSON array. The quoted singular remains a literal token and cannot match the plural quoted FTS query, so the row is absent.
+18. Second look.

@@ -1,0 +1,24 @@
+1 Y `--no` yields only stopword `no` (no FTS), 0.12 < 0.30 (no vector), and `--no` != `--no-cache` (no literal), returning empty.
+2 N Literal `--dry-run` adds +1 to row 1 (score > 1), beating row 2 (~0.033), so actual order is `1,2`.
+3 N `identifiers` matches case-sensitively (`OFFICE_HOME` != `office_home`), so word-only row 1 with 0.08 < 0.20 is dropped, returning empty.
+4 Y CamelCase `buildIndex` is extracted before `()` and matches literally, bypassing the 0.20 word floor to return `1`.
+5 N Porter stems both `signed` and `Signing` to `sign`, and 0.23 >= 0.20 passes the word floor, returning `1`.
+6 Y Porter stems both `policy` and `policies` to `polici`, and 0.26 >= 0.20 passes the word floor, returning `1`.
+7 N FTS5 `unicode61` strips Latin diacritics by default so `résumé` matches `resume`, and 0.25 >= 0.20 returns `1`.
+8 Y FTS5 indexes `tags` with Porter (`previews` and `preview` match), and 0.22 >= 0.20 passes the word floor, returning `1`.
+9 N `Number(similarity.toFixed(4))` rounds 0.19996 to 0.2, which is not < 0.20 `WORD_FLOOR`, so FTS hit `1` is kept.
+10 N `Number(similarity.toFixed(4))` rounds 0.19994 to 0.1999 < 0.20 `WORD_FLOOR`, filtering out FTS hit `1` and returning empty.
+11 N Vector ranking checks unrounded similarity >= 0.30, so 0.29999 is excluded and no FTS match exists, returning empty.
+12 Y Row 2 (FTS pos 1) and row 1 (vector pos 1, Float32(0.3) > 0.30) tie at 1/61; FTS is inserted first so stable sort yields `2,1`.
+13 N `identifiers` keeps the leading `/` so body yields `/api/v2` != `api/v2`; without a literal match, word-only 0.07 < 0.20 is dropped, returning empty.
+14 Y `identifiers` ignores surrounding `(` and `).`, so `docs/guide.md` matches literally and bypasses the 0.20 word floor, returning `1`.
+15 N Row 1 extracts `--global` before `=` (literal hit), but row 2 extracts `--global-cache` and is dropped as word-only 0.15 < 0.20, returning `1`.
+16 N `clampLimit` floors 1.9 to 1, capping output to one hit (literal-boosted row 1), returning `1`.
+17 Y Porter matches `backup`/`Backups`; row 1 has null similarity (bypasses word floor) while row 2 (0.1 < 0.20) is dropped, returning `1`.
+18 N `identifiers` rejects `IDs` (trailing lowercase `s` fails `^[A-Z]{2,}\d*$`), so word-only 0.07 < 0.20 is dropped, returning empty.
+19 Y Row 3 ranks first (`fts+vector`); row 1 (0.18 < 0.20) is skipped before `seen.add`, so duplicate text row 2 (0.25) is kept, returning `3,2`.
+20 N `"🦉x".length` is 3 UTF-16 code units, exceeding the 2 chars left after row 1 (1498), so row 2 is skipped and `"ok"` fits, returning `1,3`.
+21 Y `clampLimit` clamps finite 0 up to 1; row 1 (1501 chars > 1500) is skipped and row 2 fills the cap of 1, returning `2`.
+22 Y Row 2 (1 token) beats row 1 (2 tokens across body+tags) in FTS BM25, and with Float32(0.3) >= 0.30 in vector, RRF yields `2,1,3`.
+23 N `by` is a stopword (no FTS) and vectors are null, so only literal `--by` in row 1 matches, returning `1`.
+24 Y `C++` yields single-char `c` (discarded from FTS), `C` fails `identifiers`, and 0.05 < 0.30 (no vector), returning empty.
