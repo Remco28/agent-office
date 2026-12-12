@@ -40,7 +40,11 @@ def review(name):
     return answers
 
 
-key = subprocess.check_output(["bun", "cases.ts"] + (["--harder"] if hard else []))
+command = ["bun", "cases.ts"] + (["--harder"] if hard else [])
+packet_file = Path("harder.md" if hard else "packet.md")
+presented = packet_file.read_text().split("## Assertions\n\n")[1]
+assert subprocess.check_output(command + ["--packet"], text=True) == presented
+key = subprocess.check_output(command)
 assert hashlib.sha256(key).hexdigest() in Path("followup.md" if hard else "PLAN.md").read_text()
 truth = {row["id"]: row["verdict"] for row in json.loads(key)}
 assert len(truth) == size

@@ -1,0 +1,18 @@
+1 Y FTS order is 2,1,3. "cache" is rare, so its IDF is about 0.51, while "backup" gets 1e-6 and row 1 beats row 3 on term frequency. No vectors; all similarities ≥0.20.
+2 Y Both terms get IDF 1e-6. Row 1 has two term hits, so it ranks first; rows 2 and 3 tie and keep insertion order. Row 4 repeats row 3's content and is dropped.
+3 N Tag tokens raise row 3's length to 3. bm25 gives row 1 1.558, row 2 1.343 and row 3 1.328, so the order is 1,2,3, not 1,3,2.
+4 Y FTS order is 2,3,1 and vector order is 3,1,2. RRF: row 3 gets 1/61+1/62, row 2 gets 1/61+1/63, row 1 gets 1/62+1/63. Result 3,2,1.
+5 Y FTS order is 1,3,2,4,5 and vector order is 2,1,3. Scores by RRF: row 1 (1/61+1/62), then row 2 (1/61+1/63), then row 3 (1/62+1/63).
+6 Y Stems are "log" and "schedul", both with IDF 1e-6. Row 4 (1.549) beats row 3 (1.325). Rows 1 and 2 tie at 1.089 and keep insertion order, giving 4,3,1.
+7 N FTS order is 3,1,2 and vector order is 2,1,3. Rows 3 and 2 tie exactly at 1/61+1/63, above row 1's 2/62. A stable sort keeps map order, giving 3,2,1.
+8 Y FTS order is 2,3,1 and vector order is 3,2,1. Rows 2 and 3 tie exactly because addition is commutative, and map order keeps 2 before 3. Row 1 scores 2/63.
+9 Y IDF is 1e-6. Row 3 has length 1 (1.196). Rows 1 and 2 both have length 2 (0.924) and keep insertion order, giving 3,1,2.
+10 Y Diacritic removal turns "café" into "cafe", which porter keeps. "caffè" becomes "caffe" and then "caff", so only row 1 matches.
+11 Y "archived", "archives", "archiving" and "archive" all stem to "archiv". Equal scores keep insertion order.
+12 Y "relational", "relate", "relations" and "related" all stem to "relat". All similarities ≥0.20.
+13 Y "query", "queries", "queried" and "querying" all stem to "queri". Similarity 0.23 passes the floor.
+14 N "generously", "generous" and "general" stem to "gener", but "generosity" stems to "generos". The matches are rows 1 and 3, so the result is 1,3.
+15 Y "organization", "organize" and "organ" stem to "organ". "organizational" becomes "organizate" and then "organiz", so it does not match. Result 1,2.
+16 N "các" folds to "cac". With remove_diacritics=1, "cấc" (U+1EA5, two diacritics) keeps its diacritics, so it does not match. Result is 1 only.
+17 Y Neither "report" nor "another" matches. bm25: row 3 ("draft", IDF ln 3) 1.18, row 2 0.36, row 1 0.26. Result 3,2,1.
+18 N Both cosines round to the same Float32, 13418417/2^26 ≈ 0.1999499947. toFixed(4) gives 0.1999, below the 0.20 floor for fts-only hits, so the result is empty.
