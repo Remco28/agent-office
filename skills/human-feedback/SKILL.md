@@ -1,11 +1,11 @@
 ---
 name: human-feedback
-description: Prepare a standalone offline HTML test guide and feedback form when a project is ready for the human to try, and read the feedback ZIP they return. Use when handing a build to the human for evaluation or when a human_feedback/<round-id>/ ZIP appears.
+description: Prepare a standalone offline HTML test guide and feedback form when a project is ready for the human to try, and read the feedback ZIP they return. Use when handing a build to the human for evaluation or when a human_feedback/<round-id>/ ZIP appears. Not for pre-build option comparisons or design picks (use decision-board).
 ---
 
 # Human testing and feedback workflow
 
-Use this workflow when an agent has built a slice of a project that is ready for a human to try. The goal is to help the human notice useful feedback and describe it, without needing to know implementation details.
+Use this workflow when an agent has built a slice of a project that is ready for a human to try. The goal is to help the human notice useful feedback and describe it, without needing to know implementation details. For pre-build or mid-design option selection and calibration (mockups, visual directions, tokens, copy or trade-offs), use [`decision-board`](../decision-board/SKILL.md) instead.
 
 The reusable starter is [`fieldnotes.html`](fieldnotes.html), beside this file. Copy it into the target project's round folder and edit its `CONFIG` object with that project's scenarios, screenshots and vocabulary. Keep the page short and specific to what the human can actually try in that build.
 
