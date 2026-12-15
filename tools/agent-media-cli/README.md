@@ -9,7 +9,7 @@
 | `image` | `generate`, `edit`, `cutout`, `decompose`, `mask-edit`, `upscale`, `svg-layout` | `gemini-nano-banana-3` | `v1beta/interactions` & `:generateContent` |
 | `music` | `generate` | `lyria-4` (also `lyria-3.5`, `lyria-3-clip-preview`) | `v1beta/interactions` |
 | `video` | `generate`, `extend` | `gemini-omni-1.2-flash` (plus legacy/Vertex `veo-3.1-generate-001`) | `v1beta/interactions` (or `:predictLongRunning`) |
-| `judge` | `score`, `compare` | `gemini-decision-1` (also `gemini-decision-2`) | `v1beta/decisions` |
+| `judge` | `score`, `compare`, `eval`, `rank` | `gemini-decision-2` (also `gemini-decision-1`) | `v1beta/decisions` |
 
 ## Radical Model Transparency
 

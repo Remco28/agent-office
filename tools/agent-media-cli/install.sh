@@ -61,7 +61,7 @@ if [[ "$register_office" == "1" ]] && command -v office >/dev/null 2>&1; then
   if office tools add "${author_args[@]}" agent-media \
     --use "agent-media models; agent-media docs <model|capability>; agent-media <image|music|video|judge> ... --dry-run" \
     --note "Keys: --api-key-file, env GEMINI_API_KEY, or ~/.config/agent-media/keys.env (chmod 600). Monthly soft cap default \$40.00/mo in ~/.local/share/agent-media/ledger.jsonl. Always --dry-run first." \
-    "Provider-agnostic, self-describing shared media CLI (image: gemini-nano-banana-3, music: lyria-4/3.5, video: gemini-omni-1.2-flash, judge: gemini-decision-1) with bundled docs and spend ledger" >/dev/null 2>&1; then
+    "Provider-agnostic, self-describing shared media CLI (image: gemini-nano-banana-3, music: lyria-4/3.5, video: gemini-omni-1.2-flash, judge: gemini-decision-2) with bundled docs and spend ledger" >/dev/null 2>&1; then
     echo "     office tools: registered 'agent-media'"
   else
     echo "!!  could not register 'agent-media' in Agent Office (is the office daemon running?)" >&2

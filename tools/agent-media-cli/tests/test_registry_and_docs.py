@@ -30,6 +30,7 @@ class TestRegistryAndDocs(unittest.TestCase):
                 "lyria-3.5",
                 "gemini-omni-1.2-flash",
                 "veo-3.1-generate-001",
+                "gemini-decision-2",
                 "gemini-decision-1",
             ):
                 self.assertIn(expected, ids)

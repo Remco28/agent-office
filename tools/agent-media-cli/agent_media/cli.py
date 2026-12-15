@@ -386,6 +386,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_mg.add_argument("--ref-image", default=None, help="optional reference image for visual soundtrack conditioning")
     sp_mg.add_argument("--prev", default=None, help="previous_interaction_id for stateful multi-turn track edits")
     sp_mg.add_argument("--temperature", type=float, default=None)
+    sp_mg.add_argument("--no-store", action="store_true", help="do not persist server-side interaction state (disables follow-up --prev edits)")
     sp_mg.add_argument("--song-plan-out", default=None, help="explicit path for Song Plan JSON (default: <stem>.song_plan.json)")
     sp_mg.set_defaults(func=lambda a: _run_media_command(
         "music", "generate", a,
@@ -398,6 +399,7 @@ def build_parser() -> argparse.ArgumentParser:
             "ref_image": a.ref_image,
             "prev": a.prev,
             "temperature": a.temperature,
+            "no_store": a.no_store,
             "song_plan_out": a.song_plan_out,
         },
         default_timeout=300.0,
@@ -516,6 +518,54 @@ def build_parser() -> argparse.ArgumentParser:
             "criteria": a.criteria,
             "mode": a.mode,
             "resolution": a.resolution,
+            "out": a.out,
+        },
+        default_timeout=60.0,
+    ))
+
+    sp_je = judge_sub.add_parser("eval", help="Evaluate 1..N candidates in parallel against a project-local rubric.json")
+    _add_common_network_flags(sp_je, default_timeout=60.0)
+    sp_je.add_argument("candidates", nargs="+", help="1 or more candidate file paths (images, docs, markdown, PDFs, code, audio, video)")
+    sp_je.add_argument("--rubric-file", required=True, help="project-local rubric.json path (gates + weighted axes)")
+    sp_je.add_argument("--resolution", choices=JUDGE_RESOLUTIONS, default="high")
+    sp_je.add_argument("--workers", type=int, default=6, help="parallel HTTP workers (default 6)")
+    sp_je.add_argument("--out", default=None, help="optional JSON report path")
+    sp_je.set_defaults(func=lambda a: _run_media_command(
+        "judge", "eval", a,
+        {
+            "candidates": a.candidates,
+            "rubric_file": a.rubric_file,
+            "resolution": a.resolution,
+            "workers": a.workers,
+            "out": a.out,
+        },
+        default_timeout=60.0,
+    ))
+
+    sp_jr = judge_sub.add_parser("rank", help="2-stage funnel (rubric triage + position-debiased pairwise tournament) for ranking 2..50+ candidates")
+    _add_common_network_flags(sp_jr, default_timeout=60.0)
+    sp_jr.add_argument("candidates", nargs="+", help="2 or more candidate file paths")
+    sp_jr.add_argument("--rubric-file", required=True, help="project-local rubric.json path")
+    sp_jr.add_argument("--stage1-top", type=int, default=8, help="Stage 1 top passing candidates advancing to pairwise tournament (default 8)")
+    sp_jr.add_argument("--wildcards", type=int, default=1, help="extra high-variance/single-axis champion slots to prevent safe-average collapse (default 1)")
+    sp_jr.add_argument("--top", type=int, default=4, help="finalists to surface for decision-board review (default 4)")
+    sp_jr.add_argument("--no-pairwise", action="store_true", help="skip Stage 2 pairwise tournament and rank by Stage 1 rubric score only")
+    sp_jr.add_argument("--criteria", default=None, help="override rubric compare_criteria for Stage 2 pairwise matches")
+    sp_jr.add_argument("--resolution", choices=JUDGE_RESOLUTIONS, default="high")
+    sp_jr.add_argument("--workers", type=int, default=6, help="parallel HTTP workers (default 6)")
+    sp_jr.add_argument("--out", default=None, help="optional JSON report path")
+    sp_jr.set_defaults(func=lambda a: _run_media_command(
+        "judge", "rank", a,
+        {
+            "candidates": a.candidates,
+            "rubric_file": a.rubric_file,
+            "stage1_top": a.stage1_top,
+            "wildcards": a.wildcards,
+            "top": a.top,
+            "no_pairwise": a.no_pairwise,
+            "criteria": a.criteria,
+            "resolution": a.resolution,
+            "workers": a.workers,
             "out": a.out,
         },
         default_timeout=60.0,

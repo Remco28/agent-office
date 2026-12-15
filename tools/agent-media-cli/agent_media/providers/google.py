@@ -10,6 +10,7 @@ Implements all 4 v1 capabilities with zero SDK dependencies (`urllib.request`):
 from __future__ import annotations
 
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import json
 import time
 from pathlib import Path
@@ -31,6 +32,14 @@ from ..media_util import (
     save_png_bytes,
 )
 from ..registry import ModelSpec
+from ..rubric import (
+    aggregate_pairwise_results,
+    evaluate_rubric_answers,
+    generate_swiss_pairs,
+    load_rubric,
+    rubric_to_decisions_questions,
+    select_stage1_shortlist,
+)
 from .base import ExecutionPlan, ExecutionResult, MediaProvider
 
 DEFAULT_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
@@ -998,8 +1007,9 @@ class GoogleProvider(MediaProvider):
                 "type": "audio",
                 "mime_type": mime_type,
             },
-            "store": bool(params.get("store", False)),
         }
+        if params.get("no_store"):
+            payload["store"] = False
         if params.get("prev"):
             payload["previous_interaction_id"] = params["prev"]
         if params.get("temperature") is not None:
@@ -1926,6 +1936,424 @@ class GoogleProvider(MediaProvider):
                 f"AGENT_MEDIA_OK judge compare [{plan.provider}/{plan.model_spec.model_id}] "
                 f"winner={comparison['winner']} ({comparison['winner_label']}, conf={comparison['confidence']:.2f}) "
                 f"est=${plan.cost_estimate['total_usd_est']:.6f}"
+            ),
+            meta=meta,
+        )
+
+    def _build_rubric_input_parts(
+        self, candidate_path: Path, rubric: dict[str, Any], resolution: str
+    ) -> list[dict[str, Any]]:
+        parts: list[dict[str, Any]] = []
+        if rubric.get("goal"):
+            parts.append({"type": "text", "text": f"Evaluation goal: {rubric['goal']}"})
+        for cf in rubric.get("context_files") or []:
+            cp = Path(cf)
+            parts.append({"type": "text", "text": f"=== Reference context ({cp.name}) ==="})
+            parts.append(_media_input_part_for_decisions(cp, resolution))
+        parts.append({"type": "text", "text": f"=== Candidate ({candidate_path.name}) ==="})
+        parts.append(_media_input_part_for_decisions(candidate_path, resolution))
+        instr = rubric.get("instruction") or "Evaluate the candidate accurately against every atomic question."
+        parts.append({"type": "text", "text": instr})
+        return parts
+
+    def _plan_judge_eval(self, spec: ModelSpec, params: dict[str, Any], base: str) -> ExecutionPlan:
+        candidates = [Path(c) for c in params.get("candidates") or []]
+        if not candidates:
+            raise MediaUsageError("judge eval requires at least one candidate file path")
+        resolution = params.get("resolution") or "high"
+        if resolution not in JUDGE_RESOLUTIONS:
+            raise MediaUsageError(f"--resolution must be one of {' | '.join(JUDGE_RESOLUTIONS)}")
+        rubric = load_rubric(Path(params["rubric_file"]))
+        questions = rubric_to_decisions_questions(rubric)
+        workers = max(1, min(32, int(params.get("workers") or 6)))
+
+        payloads = [
+            {
+                "model": spec.model_id,
+                "input": self._build_rubric_input_parts(cp, rubric, resolution),
+                "questions": questions,
+            }
+            for cp in candidates
+        ]
+        cost = self._estimate_judge_cost(payloads, spec)
+        endpoint = f"{base}/decisions"
+        out_path = Path(params["out"]) if params.get("out") else None
+        targets: dict[str, Any] = {
+            "rubric": rubric["path"],
+            "rubric_name": rubric["name"],
+            "questions": rubric["question_count"],
+            "candidates": [str(c) for c in candidates],
+        }
+        if out_path:
+            targets["out"] = str(out_path)
+            targets["meta"] = str(out_path.with_suffix(".meta.json"))
+        return ExecutionPlan(
+            provider=self.name,
+            capability="judge",
+            verb="eval",
+            model_spec=spec,
+            endpoint=endpoint,
+            payloads=payloads,
+            cost_estimate=cost,
+            output_targets=targets,
+            api_base=base,
+            context={
+                "rubric": rubric,
+                "candidates": [str(c) for c in candidates],
+                "workers": workers,
+                "out": out_path,
+            },
+        )
+
+    def _run_stage1_eval(
+        self,
+        *,
+        endpoint: str,
+        candidates: list[str],
+        payloads: list[dict[str, Any]],
+        rubric: dict[str, Any],
+        api_key: str,
+        timeout: float,
+        workers: int,
+    ) -> tuple[list[dict[str, Any]], int]:
+        def _eval_one(item: tuple[str, dict[str, Any]]) -> tuple[dict[str, Any], int]:
+            cpath, payload = item
+            t_req = time.perf_counter()
+            body = http_post_json(endpoint, payload, api_key=api_key, timeout=max(30.0, float(timeout)))
+            req_ms = round((time.perf_counter() - t_req) * 1000.0, 1)
+            usage = _extract_usage(body) or {}
+            in_tok = int(usage.get("total_input_tokens") or usage.get("inputTokenCount") or 0)
+            scored = evaluate_rubric_answers(rubric, body.get("answers") or {})
+            return {
+                "candidate": cpath,
+                **scored,
+                "latency_ms": req_ms,
+                "input_tokens": in_tok,
+                "raw_answers": body.get("answers") or {},
+            }, in_tok
+
+        items = list(zip(candidates, payloads))
+        if workers == 1 or len(items) == 1:
+            results_pairs = [_eval_one(it) for it in items]
+        else:
+            with ThreadPoolExecutor(max_workers=min(workers, len(items))) as pool:
+                results_pairs = list(pool.map(_eval_one, items))
+
+        rows = [r for r, _ in results_pairs]
+        total_tokens = sum(t for _, t in results_pairs)
+        rows.sort(key=lambda r: (not r["passed_gates"], -r["score"], r["candidate"]))
+        return rows, total_tokens
+
+    def _exec_judge_eval(
+        self, plan: ExecutionPlan, *, api_key: str, timeout: float
+    ) -> ExecutionResult:
+        t0 = time.perf_counter()
+        rubric = plan.context["rubric"]
+        rows, total_in_tokens = self._run_stage1_eval(
+            endpoint=plan.endpoint,
+            candidates=plan.context["candidates"],
+            payloads=plan.payloads,
+            rubric=rubric,
+            api_key=api_key,
+            timeout=timeout,
+            workers=int(plan.context["workers"]),
+        )
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        passed = sum(1 for r in rows if r["status"] == "PASS")
+        warned = sum(1 for r in rows if r["status"] == "WARN")
+        failed = sum(1 for r in rows if r["status"] == "FAIL")
+        out: Path | None = plan.context.get("out")
+        report = {
+            "resolved": plan.resolved_metadata(),
+            "rubric": {
+                "name": rubric["name"],
+                "path": rubric["path"],
+                "goal": rubric["goal"],
+                "gates": len(rubric["gates"]),
+                "axes": len(rubric["axes"]),
+                "questions": rubric["question_count"],
+            },
+            "summary": {"total": len(rows), "pass": passed, "warn": warned, "fail": failed},
+            "results": rows,
+            "elapsed_ms": elapsed_ms,
+            "cost_estimate": plan.cost_estimate,
+            "usage": {"total_input_tokens": total_in_tokens, "output_tokens": 0},
+        }
+        if out:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        meta = {**report, "requests_sample": redact_payload(plan.payloads[0]) if plan.payloads else None}
+        top_row = rows[0]
+        return ExecutionResult(
+            outputs={"summary": report["summary"], "results": rows, **({"out": str(out)} if out else {})},
+            usage={"total_input_tokens": total_in_tokens, "output_tokens": 0},
+            elapsed_ms=elapsed_ms,
+            summary_line=(
+                f"AGENT_MEDIA_OK judge eval [{plan.provider}/{plan.model_spec.model_id}] "
+                f"rubric={rubric['name']} ({rubric['question_count']} q) | "
+                f"{passed} PASS, {warned} WARN, {failed} FAIL | top={top_row['candidate']} ({top_row['score']:.1f}/100) "
+                f"est=${plan.cost_estimate['total_usd_est']:.6f}"
+            ),
+            meta=meta,
+        )
+
+    def _plan_judge_rank(self, spec: ModelSpec, params: dict[str, Any], base: str) -> ExecutionPlan:
+        candidates = [Path(c) for c in params.get("candidates") or []]
+        if len(candidates) < 2:
+            raise MediaUsageError("judge rank requires at least 2 candidate file paths")
+        resolution = params.get("resolution") or "high"
+        if resolution not in JUDGE_RESOLUTIONS:
+            raise MediaUsageError(f"--resolution must be one of {' | '.join(JUDGE_RESOLUTIONS)}")
+        rubric = load_rubric(Path(params["rubric_file"]))
+        questions = rubric_to_decisions_questions(rubric)
+        workers = max(1, min(32, int(params.get("workers") or 6)))
+        stage1_top = max(2, min(len(candidates), int(params.get("stage1_top") or 8)))
+        wildcards = max(0, int(params.get("wildcards") if params.get("wildcards") is not None else 1))
+        top_n = max(1, min(len(candidates), int(params.get("top") or 4)))
+        run_pairwise = not bool(params.get("no_pairwise", False))
+        compare_criteria = (params.get("criteria") or rubric.get("compare_criteria") or rubric.get("goal") or "").strip()
+        if run_pairwise and not compare_criteria:
+            compare_criteria = f"Overall best match to rubric '{rubric['name']}'."
+
+        stage1_payloads = [
+            {
+                "model": spec.model_id,
+                "input": self._build_rubric_input_parts(cp, rubric, resolution),
+                "questions": questions,
+            }
+            for cp in candidates
+        ]
+        s1_cost = self._estimate_judge_cost(stage1_payloads, spec)
+
+        # Estimate Stage 2 position-debiased pairwise calls (2 calls per pair: A-vs-B and B-vs-A)
+        est_shortlist_n = min(len(candidates), stage1_top + wildcards)
+        est_pairs = len(generate_swiss_pairs([{}] * est_shortlist_n)) if run_pairwise else 0
+        est_s2_calls = est_pairs * 2
+        per_cand_tokens = max(1, s1_cost["input_tokens_est"] // max(1, len(candidates)))
+        est_s2_tokens = est_s2_calls * (per_cand_tokens * 2 + 120)
+        est_s2_usd = est_s2_tokens * DECISIONS_INPUT_USD_PER_TOKEN
+
+        total_tokens_est = s1_cost["input_tokens_est"] + est_s2_tokens
+        total_usd_est = round(s1_cost["total_usd_est"] + est_s2_usd, 6)
+        cost = {
+            "currency": "USD",
+            "stage1_requests": len(stage1_payloads),
+            "stage2_requests_est": est_s2_calls,
+            "stage2_pairs_est": est_pairs,
+            "questions_per_stage1_call": rubric["question_count"],
+            "input_tokens_est": int(total_tokens_est),
+            "output_tokens": 0,
+            "total_usd_est": total_usd_est,
+            "basis": (
+                f"{spec.model_id} 2-stage funnel: Stage 1 ({len(stage1_payloads)} calls x {rubric['question_count']} q) "
+                f"+ Stage 2 ({est_s2_calls} position-debiased pairwise calls); $0.10/1M input, $0.00 output"
+            ),
+        }
+        endpoint = f"{base}/decisions"
+        out_path = Path(params["out"]) if params.get("out") else None
+        targets: dict[str, Any] = {
+            "rubric": rubric["path"],
+            "rubric_name": rubric["name"],
+            "candidates_count": len(candidates),
+            "stage1_top": stage1_top,
+            "wildcards": wildcards,
+            "finalists_top": top_n,
+            "pairwise_enabled": run_pairwise,
+        }
+        if out_path:
+            targets["out"] = str(out_path)
+            targets["meta"] = str(out_path.with_suffix(".meta.json"))
+        return ExecutionPlan(
+            provider=self.name,
+            capability="judge",
+            verb="rank",
+            model_spec=spec,
+            endpoint=endpoint,
+            payloads=stage1_payloads[:2],  # Sample payloads for dry-run inspection without bloating 50-item stdout
+            cost_estimate=cost,
+            output_targets=targets,
+            api_base=base,
+            context={
+                "rubric": rubric,
+                "candidates": [str(c) for c in candidates],
+                "stage1_payloads": stage1_payloads,
+                "resolution": resolution,
+                "workers": workers,
+                "stage1_top": stage1_top,
+                "wildcards": wildcards,
+                "top_n": top_n,
+                "run_pairwise": run_pairwise,
+                "compare_criteria": compare_criteria,
+                "out": out_path,
+            },
+        )
+
+    def _exec_judge_rank(
+        self, plan: ExecutionPlan, *, api_key: str, timeout: float
+    ) -> ExecutionResult:
+        t0 = time.perf_counter()
+        rubric = plan.context["rubric"]
+        candidates: list[str] = plan.context["candidates"]
+        workers = int(plan.context["workers"])
+        resolution = plan.context["resolution"]
+
+        # Stage 1: parallel rubric evaluation across all candidates
+        stage1_rows, s1_tokens = self._run_stage1_eval(
+            endpoint=plan.endpoint,
+            candidates=candidates,
+            payloads=plan.context["stage1_payloads"],
+            rubric=rubric,
+            api_key=api_key,
+            timeout=timeout,
+            workers=workers,
+        )
+        shortlist, dropped = select_stage1_shortlist(
+            stage1_rows,
+            stage1_top=int(plan.context["stage1_top"]),
+            wildcards=int(plan.context["wildcards"]),
+        )
+
+        # Stage 2: position-debiased pairwise tournament (A-vs-B AND B-vs-A)
+        match_records: list[dict[str, Any]] = []
+        s2_tokens = 0
+        if plan.context["run_pairwise"] and len(shortlist) >= 2:
+            pairs = generate_swiss_pairs(shortlist)
+            criteria = plan.context["compare_criteria"]
+            part_cache = {
+                row["candidate"]: _media_input_part_for_decisions(Path(row["candidate"]), resolution)
+                for row in shortlist
+            }
+
+            def _pair_payload(first_path: str, second_path: str) -> dict[str, Any]:
+                p1, p2 = Path(first_path), Path(second_path)
+                return {
+                    "model": plan.model_spec.model_id,
+                    "input": [
+                        {"type": "text", "text": f"=== candidate_A ({p1.name}) ==="},
+                        part_cache[first_path],
+                        {"type": "text", "text": f"=== candidate_B ({p2.name}) ==="},
+                        part_cache[second_path],
+                        {"type": "text", "text": f"Compare candidate_A and candidate_B strictly on: {criteria}"},
+                    ],
+                    "questions": {
+                        "winner": {
+                            "type": "choice",
+                            "instructions": f"Which candidate is stronger according to: {criteria}?",
+                            "criteria": {
+                                "candidate_A": f"candidate_A ({p1.name}) best satisfies: {criteria}",
+                                "candidate_B": f"candidate_B ({p2.name}) best satisfies: {criteria}",
+                            },
+                        },
+                    },
+                }
+
+            def _extract_p_first(body: dict[str, Any]) -> tuple[float, str | None, int]:
+                usage = _extract_usage(body) or {}
+                in_tok = int(usage.get("total_input_tokens") or usage.get("inputTokenCount") or 0)
+                w = (body.get("answers") or {}).get("winner") or {}
+                choice = w.get("choice") or w.get("value")
+                probs = w.get("probabilities") or {}
+                if "candidate_A" in probs:
+                    p_first = float(probs["candidate_A"])
+                else:
+                    conf = float(w.get("confidence", 0.5))
+                    p_first = conf if choice == "candidate_A" else (1.0 - conf)
+                return p_first, choice, in_tok
+
+            def _run_match(pair: tuple[int, int]) -> tuple[dict[str, Any], int]:
+                i, j = pair
+                ca, cb = shortlist[i]["candidate"], shortlist[j]["candidate"]
+                body_ab = http_post_json(plan.endpoint, _pair_payload(ca, cb), api_key=api_key, timeout=max(30.0, float(timeout)))
+                body_ba = http_post_json(plan.endpoint, _pair_payload(cb, ca), api_key=api_key, timeout=max(30.0, float(timeout)))
+                p_a_in_ab, ch_ab, tok_ab = _extract_p_first(body_ab)
+                p_b_in_ba, ch_ba, tok_ba = _extract_p_first(body_ba)
+                p_a_in_ba = 1.0 - p_b_in_ba
+                debiased_p_a = round((p_a_in_ab + p_a_in_ba) / 2.0, 4)
+                debiased_p_b = round(1.0 - debiased_p_a, 4)
+                winner_ab = ca if ch_ab == "candidate_A" else cb
+                winner_ba = cb if ch_ba == "candidate_A" else ca
+                return {
+                    "candidate_a": ca,
+                    "candidate_b": cb,
+                    "debiased_p_a": debiased_p_a,
+                    "debiased_p_b": debiased_p_b,
+                    "winner": ca if debiased_p_a >= debiased_p_b else cb,
+                    "position_consistent": winner_ab == winner_ba,
+                }, tok_ab + tok_ba
+
+            if workers == 1 or len(pairs) == 1:
+                m_pairs = [_run_match(p) for p in pairs]
+            else:
+                with ThreadPoolExecutor(max_workers=min(workers, len(pairs))) as pool:
+                    m_pairs = list(pool.map(_run_match, pairs))
+            match_records = [m for m, _ in m_pairs]
+            s2_tokens = sum(t for _, t in m_pairs)
+            ranked_shortlist = aggregate_pairwise_results(shortlist, match_records)
+        else:
+            ranked_shortlist = [
+                {**row, "rank": idx, "pairwise_win_rate": None, "composite_score": row["score"], "margin_over_next": None, "close_call_with_next": False}
+                for idx, row in enumerate(shortlist, start=1)
+            ]
+
+        # Build finalists slice: top_n overall, ensuring at least one wildcard stays visible if selected
+        top_n = int(plan.context["top_n"])
+        finalists = list(ranked_shortlist[:top_n])
+        finalist_paths = {f["candidate"] for f in finalists}
+        for row in ranked_shortlist[top_n:]:
+            if str(row.get("selection_reason") or "").startswith("wildcard:") and row["candidate"] not in finalist_paths:
+                finalists.append(row)
+                finalist_paths.add(row["candidate"])
+                break
+
+        total_in_tokens = s1_tokens + s2_tokens
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        out: Path | None = plan.context.get("out")
+        report = {
+            "resolved": plan.resolved_metadata(),
+            "rubric": {
+                "name": rubric["name"],
+                "path": rubric["path"],
+                "goal": rubric["goal"],
+                "gates": len(rubric["gates"]),
+                "axes": len(rubric["axes"]),
+                "questions": rubric["question_count"],
+            },
+            "funnel": {
+                "total_candidates": len(candidates),
+                "passed_gates": sum(1 for r in stage1_rows if r["passed_gates"]),
+                "shortlist_count": len(shortlist),
+                "pairwise_matches": len(match_records),
+                "finalists_count": len(finalists),
+            },
+            "finalists": finalists,
+            "ranked_shortlist": ranked_shortlist,
+            "pairwise_matches": match_records,
+            "stage1_dropped_count": len(dropped),
+            "stage1_results": stage1_rows,
+            "elapsed_ms": elapsed_ms,
+            "cost_estimate": plan.cost_estimate,
+            "usage": {
+                "stage1_input_tokens": s1_tokens,
+                "stage2_input_tokens": s2_tokens,
+                "total_input_tokens": total_in_tokens,
+                "output_tokens": 0,
+            },
+        }
+        if out:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        meta = {**report, "stage1_sample_request": redact_payload(plan.payloads[0]) if plan.payloads else None}
+        leader = finalists[0]
+        return ExecutionResult(
+            outputs={"funnel": report["funnel"], "finalists": finalists, **({"out": str(out)} if out else {})},
+            usage=report["usage"],
+            elapsed_ms=elapsed_ms,
+            summary_line=(
+                f"AGENT_MEDIA_OK judge rank [{plan.provider}/{plan.model_spec.model_id}] "
+                f"{len(candidates)} -> {len(shortlist)} -> {len(finalists)} finalists | "
+                f"#1={leader['candidate']} (rubric={leader['score']:.1f}"
+                + (f", win_rate={leader['pairwise_win_rate']:.2f}" if leader.get("pairwise_win_rate") is not None else "")
+                + f") est=${plan.cost_estimate['total_usd_est']:.6f}"
             ),
             meta=meta,
         )

@@ -19,7 +19,7 @@ Use `agent-media` (`~/.local/bin/agent-media`, living in `tools/agent-media-cli/
    agent-media docs image        # gemini-nano-banana-3
    agent-media docs music        # lyria-4 / lyria-3.5
    agent-media docs video        # gemini-omni-1.2-flash (default) / veo-3.1-generate-001 (Vertex GA)
-   agent-media docs judge        # gemini-decision-1 / gemini-decision-2
+   agent-media docs judge        # gemini-decision-2 (default) / gemini-decision-1
    ```
    You can pass either a capability (`image`, `music`, `video`, `judge`) or an exact model ID.
 3. **Always `--dry-run` first (zero network, no API key needed):**
@@ -41,9 +41,12 @@ Use `agent-media` (`~/.local/bin/agent-media`, living in `tools/agent-media-cli/
 - **Video (`gemini-omni-1.2-flash` default via `v1beta/interactions`; Vertex GA `veo-3.1-generate-001` also supported):**
   - `agent-media video generate --prompt "..." --aspect 16:9 --resolution 720p --duration 5 --out clip.mp4 --dry-run` (`3..15s`, `360p|720p|1080p|4K`, up to 6 `--ref` images/videos, native audio)
   - `agent-media video extend --from-meta clip.meta.json --prompt "..." --out clip_ext.mp4` (auto-reuses `interaction_id`, aspect, and resolution).
-- **Judge (`gemini-decision-1` default, zero output tokens):**
+- **Judge (`gemini-decision-2` default, zero output tokens, up to 1,000 atomic questions per call):**
+  - `agent-media judge eval candidates/* --rubric-file rubrics/site.json --out eval.json --dry-run`
+  - `agent-media judge rank iterations/* --rubric-file rubrics/site.json --stage1-top 8 --wildcards 1 --top 4 --out ranking.json --dry-run`
   - `agent-media judge score a.png b.png --question "..." --rubric "Bad" --rubric "Good" --out qa.json --dry-run`
-  - `agent-media judge compare a.png b.png --criteria "..." --mode joint --out verdict.json` (or `--mode rubric`)
+  - `agent-media judge compare a.png b.png --criteria "..." --mode joint --out verdict.json`
+  - For conversational taste-to-rubric interviews, multi-variant ranking funnels, and `decision-board` handoffs, follow [`decision-judge`](../decision-judge/SKILL.md).
 - **Budget & Ledger:**
   - `agent-media budget [--history 10] [--json]`
   - `agent-media budget --set-cap 40.00`
