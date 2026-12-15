@@ -28,7 +28,8 @@ class TestRegistryAndDocs(unittest.TestCase):
                 "gemini-nano-banana-3",
                 "lyria-4",
                 "lyria-3.5",
-                "veo-3.1-generate-preview",
+                "gemini-omni-1.2-flash",
+                "veo-3.1-generate-001",
                 "gemini-decision-1",
             ):
                 self.assertIn(expected, ids)
@@ -50,8 +51,8 @@ class TestRegistryAndDocs(unittest.TestCase):
                 ("gemini-nano-banana-3", "svg_layering"),
                 ("music", "lyria-4"),
                 ("lyria-3.5", "Song Plan"),
-                ("video", "predictLongRunning"),
-                ("veo-3.1", "veo-3.1-generate-preview"),
+                ("video", "gemini-omni-1.2-flash"),
+                ("veo-3.1", "veo-3.1-generate-001"),
                 ("judge", "v1beta/decisions"),
                 ("gemini-decision-1", "noul"),
             ):

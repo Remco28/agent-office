@@ -1,6 +1,9 @@
-# Google Veo 3.1 (`veo-3.1-generate-preview`) — Agent Reference
+# Google Veo 3.1 (`veo-3.1-generate-001`) — Legacy / Enterprise Video Reference
 
-> **Status:** Verified **2026-12-15** against Google Gemini `v1beta` `:predictLongRunning` API documentation.  
+> **IMPORTANT SHUTDOWN NOTICE (Verified 2026-12-15):** Google shut down the Gemini Developer API Veo 3.1 preview models (`veo-3.1-generate-preview`, `veo-3.1-fast-generate-preview`, `veo-3.1-lite-generate-preview`) on **October 22, 2026** (they now return `404 NOT_FOUND` on `generativelanguage.googleapis.com/v1beta`).  
+> **For Gemini API / AI Studio keys, use `gemini-omni-1.2-flash` instead** (now the default for `agent-media video`; run `agent-media docs video` to read `gemini-omni-video.md`).  
+> Veo 3.1 GA models (`veo-3.1-generate-001`, `veo-3.1-fast-generate-001`) remain available on Google Cloud Vertex AI / Gemini Enterprise Agent Platform and can still be called via `agent-media video --model veo-3.1-generate-001 --api-base <vertex-endpoint>`.
+
 > **CLI Capability:** `agent-media video <generate|extend>`  
 > **Primary Official Portal:** `https://ai.google.dev/gemini-api/docs/video`  
 > **API Endpoints (`v1beta`):**

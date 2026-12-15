@@ -379,8 +379,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_mg = music_sub.add_parser("generate", help="Generate stereo .mp3/.wav track + Song Plan JSON")
     _add_common_network_flags(sp_mg, default_timeout=300.0)
     sp_mg.add_argument("--prompt", required=True)
-    sp_mg.add_argument("--out", required=True, help="output .mp3 or .wav path")
-    sp_mg.add_argument("--format", choices=tuple(MUSIC_FORMATS), default=None, help="mp3|wav (inferred from --out if omitted)")
+    sp_mg.add_argument("--out", required=True, help="output .mp3, .wav, or .ogg path")
+    sp_mg.add_argument("--format", choices=tuple(MUSIC_FORMATS), default=None, help="mp3|wav|ogg (inferred from --out if omitted)")
     sp_mg.add_argument("--instrumental", action="store_true", help="request instrumental-only track with no vocals")
     sp_mg.add_argument("--ref-audio", default=None, help="optional reference audio file for Lyria 4 conditioning")
     sp_mg.add_argument("--ref-image", default=None, help="optional reference image for visual soundtrack conditioning")
@@ -407,18 +407,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_vid = top.add_parser("video", help="Generate or extend MP4 video clips with async operation polling")
     vid_sub = p_vid.add_subparsers(dest="verb", required=True)
 
-    sp_vg = vid_sub.add_parser("generate", help="Generate an MP4 clip (text/image/reference-to-video)")
-    _add_common_network_flags(sp_vg, default_timeout=120.0)
+    sp_vg = vid_sub.add_parser("generate", help="Generate an MP4 clip (default: gemini-omni-1.2-flash, 3-15s, 360p-4K)")
+    _add_common_network_flags(sp_vg, default_timeout=300.0)
     sp_vg.add_argument("--prompt", required=True)
     sp_vg.add_argument("--image", default=None, help="optional first-frame image")
-    sp_vg.add_argument("--last-frame", default=None, help="optional last-frame image for interpolation")
-    sp_vg.add_argument("--ref", action="append", default=[], help="up to 3 asset reference images (requires --duration 8)")
+    sp_vg.add_argument("--last-frame", default=None, help="optional last-frame image")
+    sp_vg.add_argument("--ref", action="append", default=[], help="reference images/videos (up to 6 on gemini-omni-1.2-flash; up to 3 on Veo)")
     sp_vg.add_argument("--negative-prompt", default=None)
     sp_vg.add_argument("--aspect", choices=VIDEO_ASPECTS, default="16:9")
     sp_vg.add_argument("--resolution", choices=VIDEO_RESOLUTIONS, default="720p")
-    sp_vg.add_argument("--duration", type=int, choices=VIDEO_DURATIONS, default=8)
+    sp_vg.add_argument("--duration", type=int, default=None, help="clip length in seconds (3-15s on gemini-omni-1.2-flash [default 5]; 4|6|8 on Veo)")
     sp_vg.add_argument("--sample-count", type=int, default=1)
-    sp_vg.add_argument("--poll-interval", type=float, default=10.0, help="seconds between operation polls")
+    sp_vg.add_argument("--poll-interval", type=float, default=10.0, help="seconds between async polls")
     sp_vg.add_argument("--max-wait", type=float, default=600.0, help="maximum total wait seconds before clean timeout")
     sp_vg.add_argument("--out", required=True, help="output .mp4 path")
     sp_vg.set_defaults(func=lambda a: _run_media_command(
@@ -437,17 +437,18 @@ def build_parser() -> argparse.ArgumentParser:
             "max_wait": a.max_wait,
             "out": a.out,
         },
-        default_timeout=120.0,
+        default_timeout=300.0,
     ))
 
-    sp_ve = vid_sub.add_parser("extend", help="Extend a previously generated Veo video seamlessly")
-    _add_common_network_flags(sp_ve, default_timeout=120.0)
+    sp_ve = vid_sub.add_parser("extend", help="Extend or conversationally edit a previously generated video")
+    _add_common_network_flags(sp_ve, default_timeout=300.0)
     sp_ve.add_argument("--prompt", required=True)
-    sp_ve.add_argument("--video-uri", default=None, help="server-side Veo video URI to extend")
-    sp_ve.add_argument("--from-meta", default=None, help="prior Veo .meta.json (auto-reads video_uri, aspect, resolution)")
+    sp_ve.add_argument("--prev", default=None, help="previous_interaction_id from a prior gemini-omni-1.2-flash run")
+    sp_ve.add_argument("--video-uri", default=None, help="server-side Veo video URI (for enterprise Veo models)")
+    sp_ve.add_argument("--from-meta", default=None, help="prior .meta.json (auto-reads interaction_id or video_uri, aspect, resolution)")
     sp_ve.add_argument("--aspect", choices=VIDEO_ASPECTS, default=None)
     sp_ve.add_argument("--resolution", choices=VIDEO_RESOLUTIONS, default=None)
-    sp_ve.add_argument("--duration", type=int, choices=VIDEO_DURATIONS, default=8)
+    sp_ve.add_argument("--duration", type=int, default=None, help="extension duration in seconds")
     sp_ve.add_argument("--poll-interval", type=float, default=10.0)
     sp_ve.add_argument("--max-wait", type=float, default=600.0)
     sp_ve.add_argument("--out", required=True, help="output .mp4 path")
@@ -455,6 +456,7 @@ def build_parser() -> argparse.ArgumentParser:
         "video", "extend", a,
         {
             "prompt": a.prompt,
+            "prev": a.prev,
             "video_uri": a.video_uri,
             "from_meta": a.from_meta,
             "aspect": a.aspect,
@@ -464,7 +466,7 @@ def build_parser() -> argparse.ArgumentParser:
             "max_wait": a.max_wait,
             "out": a.out,
         },
-        default_timeout=120.0,
+        default_timeout=300.0,
     ))
 
     # -------------------------------------------------------------- JUDGE

@@ -61,17 +61,21 @@ IMAGE_INPUT_USD_PER_TOKEN = 1.50 / 1_000_000
 EST_TOKENS_PER_INPUT_IMAGE = 1120
 EST_CHARS_PER_TEXT_TOKEN = 4
 
-# Lyria constants
-MUSIC_FORMATS = {"mp3": "audio/mpeg", "wav": "audio/wav"}
+# Lyria constants (verified live against v1beta/interactions: audio/mp3, audio/wav, audio/ogg_opus)
+MUSIC_FORMATS = {"mp3": "audio/mp3", "wav": "audio/wav", "ogg": "audio/ogg_opus"}
 MUSIC_DEFAULT_PRICE_USD = {
     "lyria-4": 0.10,
     "lyria-3.5": 0.08,
     "lyria-3-clip-preview": 0.04,
 }
 
-# Veo 3.1 constants
+# Video constants (Gemini Omni 1.2 Flash via v1beta/interactions + legacy Veo 3.1 via predictLongRunning)
 VIDEO_ASPECTS = ("16:9", "9:16")
-VIDEO_RESOLUTIONS = ("720p", "1080p", "4k")
+VIDEO_RESOLUTIONS = ("360p", "720p", "1080p", "4K", "4k")
+OMNI_VIDEO_RESOLUTIONS = ("360p", "720p", "1080p", "4K")
+OMNI_VIDEO_MIN_S, OMNI_VIDEO_MAX_S = 3, 15
+OMNI_VIDEO_MAX_REFS = 6
+VEO_VIDEO_RESOLUTIONS = ("720p", "1080p", "4k")
 VIDEO_DURATIONS = (4, 6, 8)
 VIDEO_MAX_REFS = 3
 VIDEO_MAX_SAMPLES = 2
@@ -955,14 +959,19 @@ class GoogleProvider(MediaProvider):
             fmt = ext if ext in MUSIC_FORMATS else "mp3"
         if fmt not in MUSIC_FORMATS:
             raise MediaUsageError(f"--format must be one of {', '.join(MUSIC_FORMATS)} (got '{fmt}')")
-        if out.suffix.lower() not in (".mp3", ".wav"):
-            raise MediaUsageError(f"music --out must end in .mp3 or .wav (got '{out.name}')")
-        if (fmt == "mp3" and out.suffix.lower() != ".mp3") or (fmt == "wav" and out.suffix.lower() != ".wav"):
+        if out.suffix.lower() not in (".mp3", ".wav", ".ogg"):
+            raise MediaUsageError(f"music --out must end in .mp3, .wav, or .ogg (got '{out.name}')")
+        if out.suffix.lower().lstrip(".") != fmt:
             raise MediaUsageError(f"--format {fmt} conflicts with output extension '{out.suffix}'")
 
         effective_prompt = prompt
         if params.get("instrumental"):
             effective_prompt = f"{prompt} [Instrumental only, no vocals or lyrics.]"
+
+        if params.get("ref_image") and spec.constraints.get("supports_image_conditioning") is False:
+            raise MediaUsageError(
+                f"{spec.model_id} does not support --ref-image (use --ref-audio on lyria-4, or --model lyria-3.5 for image-to-music)"
+            )
 
         input_parts: list[dict[str, Any]] = []
         if params.get("ref_audio"):
@@ -1101,9 +1110,13 @@ class GoogleProvider(MediaProvider):
         )
 
     # ================================================================== VIDEO
+    @staticmethod
+    def _is_veo_model(spec: ModelSpec) -> bool:
+        return spec.constraints.get("protocol") == "predictLongRunning" or spec.model_id.lower().startswith("veo")
+
     def _estimate_video_cost(self, spec: ModelSpec, duration_s: int, resolution: str, sample_count: int) -> dict:
-        rates = spec.pricing.get("per_second_by_resolution") or {"720p": 0.40, "1080p": 0.40, "4k": 0.60}
-        rate = float(rates.get(resolution, 0.40))
+        rates = spec.pricing.get("per_second_by_resolution") or {"720p": 0.0695, "1080p": 0.1043, "4K": 0.2085}
+        rate = float(rates.get(resolution) or rates.get(resolution.upper()) or rates.get(resolution.lower()) or 0.0695)
         total = round(rate * duration_s * sample_count, 4)
         return {
             "currency": "USD",
@@ -1112,7 +1125,7 @@ class GoogleProvider(MediaProvider):
             "sample_count": sample_count,
             "usd_per_second": rate,
             "total_usd_est": total,
-            "basis": f"{spec.model_id} estimated PayGo (${rate:.2f}/s at {resolution} x {duration_s}s x {sample_count} sample(s))",
+            "basis": f"{spec.model_id} estimated PayGo (${rate:.4f}/s at {resolution} x {duration_s}s x {sample_count} sample(s))",
         }
 
     def _plan_video_generate(self, spec: ModelSpec, params: dict[str, Any], base: str) -> ExecutionPlan:
@@ -1126,15 +1139,94 @@ class GoogleProvider(MediaProvider):
         aspect = params.get("aspect") or "16:9"
         if aspect not in VIDEO_ASPECTS:
             raise MediaUsageError(f"--aspect must be one of {' | '.join(VIDEO_ASPECTS)}")
-        resolution = params.get("resolution") or "720p"
-        allowed_res = tuple(spec.constraints.get("resolutions") or VIDEO_RESOLUTIONS)
+        duration = 5 if params.get("duration") is None else int(params["duration"])
+
+        if not self._is_veo_model(spec):
+            # Gemini Omni 1.2 Flash via v1beta/interactions
+            raw_res = params.get("resolution") or "720p"
+            resolution = "4K" if raw_res.lower() == "4k" else raw_res
+            if resolution not in OMNI_VIDEO_RESOLUTIONS:
+                raise MediaUsageError(
+                    f"--resolution '{raw_res}' is not supported by {spec.model_id} "
+                    f"(allowed: {', '.join(OMNI_VIDEO_RESOLUTIONS)})"
+                )
+            if not OMNI_VIDEO_MIN_S <= duration <= OMNI_VIDEO_MAX_S:
+                raise MediaUsageError(
+                    f"{spec.model_id} requires --duration between {OMNI_VIDEO_MIN_S} and {OMNI_VIDEO_MAX_S} seconds"
+                )
+            refs: list[Path] = []
+            if params.get("image"):
+                refs.append(Path(params["image"]))
+            if params.get("last_frame"):
+                refs.append(Path(params["last_frame"]))
+            refs.extend(Path(r) for r in params.get("ref") or [])
+            if len(refs) > OMNI_VIDEO_MAX_REFS:
+                raise MediaUsageError(
+                    f"{spec.model_id} supports at most {OMNI_VIDEO_MAX_REFS} reference images/videos (got {len(refs)})"
+                )
+            input_parts: list[dict[str, Any]] = []
+            for rp in refs:
+                if not rp.is_file():
+                    raise MediaUsageError(f"reference media not found: {rp}")
+                mime = guess_media_mime(rp)
+                if mime.startswith("image/"):
+                    input_parts.append(read_image_part(rp))
+                elif mime.startswith("video/"):
+                    input_parts.append({
+                        "type": "video",
+                        "mime_type": mime,
+                        "data": base64.b64encode(rp.read_bytes()).decode("ascii"),
+                    })
+                else:
+                    raise MediaUsageError(f"unsupported video reference media type '{mime}': {rp}")
+            prompt_text = prompt
+            if params.get("negative_prompt"):
+                prompt_text = f"{prompt}\nAvoid: {params['negative_prompt']}"
+            input_parts.append({"type": "text", "text": prompt_text})
+
+            payload: dict[str, Any] = {
+                "model": spec.model_id,
+                "input": input_parts,
+                "response_format": {
+                    "type": "video",
+                    "duration": f"{duration}s",
+                    "resolution": resolution,
+                    "aspect_ratio": aspect,
+                },
+            }
+            cost = self._estimate_video_cost(spec, duration, resolution, 1)
+            endpoint = f"{base}/interactions"
+            return ExecutionPlan(
+                provider=self.name,
+                capability="video",
+                verb="generate",
+                model_spec=spec,
+                endpoint=endpoint,
+                payloads=[payload],
+                cost_estimate=cost,
+                output_targets={"out": str(out), "meta": str(out.with_suffix(".meta.json"))},
+                api_base=base,
+                context={
+                    "protocol": "interactions",
+                    "out": out,
+                    "aspect": aspect,
+                    "resolution": resolution,
+                    "duration": duration,
+                    "poll_interval": 10.0 if params.get("poll_interval") is None else float(params["poll_interval"]),
+                    "max_wait": 600.0 if params.get("max_wait") is None else float(params["max_wait"]),
+                },
+            )
+
+        # Legacy / Vertex GA Veo 3.1 via :predictLongRunning
+        raw_res = params.get("resolution") or "720p"
+        resolution = "4k" if raw_res.lower() == "4k" else raw_res
+        allowed_res = tuple(spec.constraints.get("resolutions") or VEO_VIDEO_RESOLUTIONS)
         if resolution not in allowed_res:
             raise MediaUsageError(
                 f"--resolution '{resolution}' is not supported by {spec.model_id} (allowed: {', '.join(allowed_res)})"
             )
-        duration = int(params.get("duration") or 8)
         if duration not in VIDEO_DURATIONS:
-            raise MediaUsageError(f"--duration must be one of {', '.join(map(str, VIDEO_DURATIONS))} seconds")
+            raise MediaUsageError(f"Veo --duration must be one of {', '.join(map(str, VIDEO_DURATIONS))} seconds")
         sample_count = int(params.get("sample_count") or 1)
         if not 1 <= sample_count <= VIDEO_MAX_SAMPLES:
             raise MediaUsageError(f"--sample-count must be 1..{VIDEO_MAX_SAMPLES}")
@@ -1199,6 +1291,7 @@ class GoogleProvider(MediaProvider):
             output_targets={"out": str(out), "meta": str(out.with_suffix(".meta.json"))},
             api_base=base,
             context={
+                "protocol": "predictLongRunning",
                 "out": out,
                 "aspect": aspect,
                 "resolution": resolution,
@@ -1216,30 +1309,80 @@ class GoogleProvider(MediaProvider):
         if out.suffix.lower() != ".mp4":
             raise MediaUsageError(f"video extend --out must be a .mp4 path, got '{out.name}'")
 
-        video_uri = params.get("video_uri")
-        from_meta = params.get("from_meta")
-        if bool(video_uri) == bool(from_meta):
-            raise MediaUsageError("video extend requires exactly one of --video-uri <uri> or --from-meta <prev.meta.json>")
-
         prev_meta: dict[str, Any] = {}
-        if from_meta:
-            mp = Path(from_meta)
+        if params.get("from_meta"):
+            mp = Path(params["from_meta"])
             if not mp.is_file():
                 raise MediaUsageError(f"--from-meta not found: {mp}")
             prev_meta = json.loads(mp.read_text(encoding="utf-8"))
-            video_uri = prev_meta.get("video_uri")
-            if not video_uri:
-                raise MediaUsageError(f"--from-meta {mp} does not contain a 'video_uri' from a prior Veo run")
+
+        if not self._is_veo_model(spec):
+            prev_id = params.get("prev") or prev_meta.get("interaction_id")
+            if not prev_id:
+                raise MediaUsageError(
+                    f"{spec.model_id} video extend requires --prev <interaction_id> or --from-meta <prev.meta.json> (with interaction_id)"
+                )
+            aspect = params.get("aspect") or prev_meta.get("aspect_ratio") or "16:9"
+            raw_res = params.get("resolution") or prev_meta.get("resolution") or "720p"
+            resolution = "4K" if raw_res.lower() == "4k" else raw_res
+            duration = 5 if params.get("duration") is None else int(params["duration"])
+            if aspect not in VIDEO_ASPECTS:
+                raise MediaUsageError(f"--aspect must be one of {' | '.join(VIDEO_ASPECTS)}")
+            if resolution not in OMNI_VIDEO_RESOLUTIONS:
+                raise MediaUsageError(f"--resolution must be one of {', '.join(OMNI_VIDEO_RESOLUTIONS)}")
+            if not OMNI_VIDEO_MIN_S <= duration <= OMNI_VIDEO_MAX_S:
+                raise MediaUsageError(f"--duration must be {OMNI_VIDEO_MIN_S}..{OMNI_VIDEO_MAX_S} seconds")
+
+            payload = {
+                "model": spec.model_id,
+                "previous_interaction_id": prev_id,
+                "input": [{"type": "text", "text": prompt}],
+                "response_format": {
+                    "type": "video",
+                    "duration": f"{duration}s",
+                    "resolution": resolution,
+                    "aspect_ratio": aspect,
+                },
+            }
+            cost = self._estimate_video_cost(spec, duration, resolution, 1)
+            endpoint = f"{base}/interactions"
+            return ExecutionPlan(
+                provider=self.name,
+                capability="video",
+                verb="extend",
+                model_spec=spec,
+                endpoint=endpoint,
+                payloads=[payload],
+                cost_estimate=cost,
+                output_targets={"out": str(out), "meta": str(out.with_suffix(".meta.json"))},
+                api_base=base,
+                context={
+                    "protocol": "interactions",
+                    "out": out,
+                    "previous_interaction_id": prev_id,
+                    "aspect": aspect,
+                    "resolution": resolution,
+                    "duration": duration,
+                    "poll_interval": 10.0 if params.get("poll_interval") is None else float(params["poll_interval"]),
+                    "max_wait": 600.0 if params.get("max_wait") is None else float(params["max_wait"]),
+                },
+            )
+
+        # Legacy / Vertex Veo extend via video URI
+        video_uri = params.get("video_uri") or prev_meta.get("video_uri")
+        if not video_uri:
+            raise MediaUsageError("Veo video extend requires --video-uri <uri> or --from-meta <prev.meta.json> (with video_uri)")
 
         aspect = params.get("aspect") or prev_meta.get("aspect_ratio") or "16:9"
-        resolution = params.get("resolution") or prev_meta.get("resolution") or "720p"
+        raw_res = params.get("resolution") or prev_meta.get("resolution") or "720p"
+        resolution = "4k" if raw_res.lower() == "4k" else raw_res
         if aspect not in VIDEO_ASPECTS:
             raise MediaUsageError(f"--aspect must be one of {' | '.join(VIDEO_ASPECTS)}")
-        if resolution not in VIDEO_RESOLUTIONS:
-            raise MediaUsageError(f"--resolution must be one of {' | '.join(VIDEO_RESOLUTIONS)}")
-        duration = int(params.get("duration") or 8)
+        if resolution not in VEO_VIDEO_RESOLUTIONS:
+            raise MediaUsageError(f"--resolution must be one of {' | '.join(VEO_VIDEO_RESOLUTIONS)}")
+        duration = 8 if params.get("duration") is None else int(params["duration"])
         if duration not in VIDEO_DURATIONS:
-            raise MediaUsageError(f"--duration must be one of {', '.join(map(str, VIDEO_DURATIONS))}")
+            raise MediaUsageError(f"Veo --duration must be one of {', '.join(map(str, VIDEO_DURATIONS))}")
 
         payload = {
             "instances": [{
@@ -1265,6 +1408,7 @@ class GoogleProvider(MediaProvider):
             output_targets={"out": str(out), "meta": str(out.with_suffix(".meta.json"))},
             api_base=base,
             context={
+                "protocol": "predictLongRunning",
                 "out": out,
                 "source_video_uri": video_uri,
                 "aspect": aspect,
@@ -1275,9 +1419,96 @@ class GoogleProvider(MediaProvider):
             },
         )
 
+    def _exec_video_interactions(
+        self, plan: ExecutionPlan, *, api_key: str, timeout: float
+    ) -> ExecutionResult:
+        t0 = time.perf_counter()
+        payload = plan.payloads[0]
+        req_timeout = max(300.0, float(timeout))
+        body = http_post_json(plan.endpoint, payload, api_key=api_key, timeout=req_timeout)
+        iid = body.get("id")
+        poll_interval = max(0.0, float(plan.context.get("poll_interval", 10.0)))
+        max_wait = max(1.0, float(plan.context.get("max_wait", 600.0)))
+        polls = 0
+        deadline = time.monotonic() + max_wait
+
+        while str(body.get("status") or "").lower() in ("in_progress", "running", "pending", "queued"):
+            if not iid:
+                raise MediaApiError("video interaction is in progress but missing 'id' for polling")
+            poll_url = f"{plan.api_base}/interactions/{iid}"
+            if time.monotonic() >= deadline:
+                raise MediaApiError(
+                    f"video {plan.verb} timed out after {max_wait:.0f}s while polling interaction '{iid}'. "
+                    f"You can check it manually via GET {poll_url}."
+                )
+            if poll_interval > 0:
+                time.sleep(min(poll_interval, max(0.0, deadline - time.monotonic())))
+            polls += 1
+            body = http_get_json(poll_url, api_key=api_key, timeout=req_timeout)
+
+        if str(body.get("status") or "").lower() == "failed" or body.get("error"):
+            raise MediaApiError(f"video {plan.verb} interaction '{iid}' failed: {json.dumps(body.get('error') or body)}")
+
+        iid, blobs, texts, _ = _parse_interaction(body)
+        video_blobs = [b for b in blobs if b["mime_type"].startswith("video/") or b.get("type") == "video"]
+        video_uri = None
+        if video_blobs:
+            video_bytes = video_blobs[0]["bytes"]
+        else:
+            # Check for URI output inside outputs[] / steps[]
+            for item in (body.get("outputs") or []):
+                if isinstance(item, dict) and (item.get("uri") or item.get("file_uri")):
+                    video_uri = item.get("uri") or item.get("file_uri")
+                    break
+            if not video_uri:
+                raise MediaApiError(f"video {plan.verb}: interaction response contained no video output or URI")
+            video_bytes = http_download_bytes(video_uri, api_key=api_key, timeout=req_timeout)
+
+        out: Path = plan.context["out"]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(video_bytes)
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        usage = _extract_usage(body)
+        meta = {
+            "resolved": plan.resolved_metadata(),
+            "interaction_id": iid,
+            "previous_interaction_id": plan.context.get("previous_interaction_id"),
+            "polls": polls,
+            "video_uri": video_uri,
+            "aspect_ratio": plan.context["aspect"],
+            "resolution": plan.context["resolution"],
+            "duration_seconds": plan.context["duration"],
+            "out": str(out),
+            "video_bytes": len(video_bytes),
+            "texts": texts,
+            "elapsed_ms": elapsed_ms,
+            "cost_estimate": plan.cost_estimate,
+            "usage": usage,
+            "request": redact_payload(payload),
+        }
+        return ExecutionResult(
+            outputs={
+                "out": str(out),
+                "video_bytes": len(video_bytes),
+                "interaction_id": iid,
+                "video_uri": video_uri,
+                "polls": polls,
+            },
+            usage=usage,
+            elapsed_ms=elapsed_ms,
+            summary_line=(
+                f"AGENT_MEDIA_OK video {plan.verb} [{plan.provider}/{plan.model_spec.model_id}] "
+                f"{out} ({len(video_bytes)} bytes, {plan.context['resolution']} {plan.context['aspect']}, "
+                f"{plan.context['duration']}s) interaction_id={iid} est=${plan.cost_estimate['total_usd_est']:.4f}"
+            ),
+            meta=meta,
+        )
+
     def _exec_video_common(
         self, plan: ExecutionPlan, *, api_key: str, timeout: float
     ) -> ExecutionResult:
+        if plan.context.get("protocol") == "interactions":
+            return self._exec_video_interactions(plan, api_key=api_key, timeout=timeout)
         t0 = time.perf_counter()
         payload = plan.payloads[0]
         req_timeout = max(60.0, float(timeout))

@@ -13,12 +13,24 @@ class TestMusicGoogle(unittest.TestCase):
     def test_music_dry_run_default_lyria4_and_explicit_lyria35(self):
         with isolated_env() as env:
             out_wav = env["work"] / "score.wav"
+            audio_ref = env["work"] / "riff.wav"
+            audio_ref.write_bytes(b"RIFF0000WAVEfmt ")
             img_ref = make_png_file(env["work"] / "mood.png", 32, 32)
+
+            # lyria-4 rejects --ref-image (directs to --ref-audio or lyria-3.5)
+            rc_img, _, err_img = run_cli([
+                "music", "generate", "--prompt", "Ambient", "--ref-image", str(img_ref),
+                "--out", str(out_wav), "--dry-run",
+            ])
+            self.assertEqual(rc_img, 2)
+            self.assertIn("lyria-3.5", err_img)
+
+            # lyria-4 accepts --ref-audio + --instrumental
             rc, stdout, stderr = run_cli([
                 "music", "generate",
                 "--prompt", "Cinematic solo cello underscore, 74 BPM",
                 "--instrumental",
-                "--ref-image", str(img_ref),
+                "--ref-audio", str(audio_ref),
                 "--out", str(out_wav),
                 "--dry-run", "--json",
             ])
@@ -29,10 +41,11 @@ class TestMusicGoogle(unittest.TestCase):
             self.assertIsInstance(dry["payloads"][0]["input"], list)
             self.assertIn("Instrumental only", dry["payloads"][0]["input"][-1]["text"])
 
-            # Explicit lyria-3.5
+            # Explicit lyria-3.5 with --ref-image and verified audio/mp3 mime type
             out_mp3 = env["work"] / "folk.mp3"
             rc2, stdout2, stderr2 = run_cli([
                 "music", "generate", "--model", "lyria-3.5",
+                "--ref-image", str(img_ref),
                 "--prompt", "Warm acoustic ballad",
                 "--out", str(out_mp3),
                 "--dry-run", "--json",
@@ -40,7 +53,7 @@ class TestMusicGoogle(unittest.TestCase):
             self.assertEqual(rc2, 0, stderr2)
             dry2 = json.loads(stdout2)
             self.assertEqual(dry2["resolved"]["model"], "lyria-3.5")
-            self.assertEqual(dry2["payloads"][0]["response_format"]["mime_type"], "audio/mpeg")
+            self.assertEqual(dry2["payloads"][0]["response_format"]["mime_type"], "audio/mp3")
             self.assertAlmostEqual(dry2["cost_estimate"]["total_usd_est"], 0.08)
 
     def test_music_live_extracts_audio_and_song_plan_from_steps_shape(self):
