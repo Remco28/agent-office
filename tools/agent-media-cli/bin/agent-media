@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Run agent-media from an agent-office checkout. Resolve symlinks first so
+# ~/.local/bin/agent-media always finds its bundled package and docs/.
+set -euo pipefail
+
+src="${BASH_SOURCE[0]}"
+while [[ -L "$src" ]]; do
+  dir="$(cd "$(dirname "$src")" && pwd)"
+  link="$(readlink "$src")"
+  if [[ "$link" == /* ]]; then
+    src="$link"
+  else
+    src="$dir/$link"
+  fi
+done
+cli_root="$(cd "$(dirname "$src")/.." && pwd)"
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "agent-media: python3 is required on PATH." >&2
+  exit 127
+fi
+
+export PYTHONPATH="$cli_root${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m agent_media.cli "$@"
