@@ -141,6 +141,10 @@ fi
 mkdir -p "$HOME/.local/bin"
 ln -sfn "$root/bin/office" "$HOME/.local/bin/office"
 chmod +x "$root/bin/office" "$root/install.sh"
+if [[ -f "$root/tools/agent-media-cli/bin/agent-media" ]]; then
+  chmod +x "$root/tools/agent-media-cli/bin/agent-media" "$root/tools/agent-media-cli/install.sh"
+  ln -sfn "$root/tools/agent-media-cli/bin/agent-media" "$HOME/.local/bin/agent-media"
+fi
 
 # Office instructions are opt-in per working directory, never global.
 # Remove home-directory links this installer used to create.
