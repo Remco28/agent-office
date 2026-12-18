@@ -1,0 +1,1535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Inline Reply Template — Visual Style Decision Board (Round 1)</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    --ui-bg: transparent;
+    --ui-fg: var(--foreground, #14161a);
+    --ui-muted: var(--muted-foreground, #5a6270);
+    --ui-card: var(--card, #f7f8fa);
+    --ui-subtle: var(--secondary, #eceff4);
+    --ui-border: var(--border, #d6dce5);
+    --ui-accent: var(--primary, #1f5eff);
+    --ui-accent-fg: var(--primary-foreground, #ffffff);
+    --ui-ok: var(--success, #15803d);
+    --ui-radius: var(--radius, 8px);
+    --ui-sans: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    --ui-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    --ui-serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ui-fg: var(--foreground, #e8ecf2);
+      --ui-muted: var(--muted-foreground, #9aa4b2);
+      --ui-card: var(--card, #141820);
+      --ui-subtle: var(--secondary, #1d2330);
+      --ui-border: var(--border, #2b3342);
+      --ui-accent: var(--primary, #5b8cff);
+      --ui-accent-fg: var(--primary-foreground, #ffffff);
+      --ui-ok: var(--success, #34d399);
+    }
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font-family: var(--ui-sans);
+    font-size: 14px;
+    line-height: 1.48;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .board {
+    max-width: 980px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Header + sticky control strip */
+  .board-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--ui-border);
+  }
+  .board-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  .board-sub {
+    margin: 3px 0 0;
+    font-size: 13px;
+    color: var(--ui-muted);
+  }
+  .head-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .progress-pill {
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-card);
+    color: var(--ui-fg);
+  }
+  .progress-pill.all-done {
+    border-color: color-mix(in srgb, var(--ui-ok) 45%, var(--ui-border));
+    color: var(--ui-ok);
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-card);
+    color: var(--ui-fg);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: var(--ui-radius);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+  .btn:hover { background: var(--ui-subtle); }
+  .btn-primary {
+    background: var(--ui-accent);
+    border-color: var(--ui-accent);
+    color: var(--ui-accent-fg);
+  }
+  .btn-primary:hover { filter: brightness(1.07); background: var(--ui-accent); }
+  .btn-ghost { background: transparent; }
+  .btn:focus-visible, .opt-btn:focus-visible, .stage-btn:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 1px;
+  }
+
+  /* =========================================================
+     LIVE INTERACTIVE STAGE (4 DISTINCT DIRECTIONS)
+     ========================================================= */
+  .stage-shell {
+    background: var(--ui-card);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .stage-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .stage-dirs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .stage-btn {
+    appearance: none;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-subtle);
+    color: var(--ui-fg);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .stage-btn[aria-pressed="true"] {
+    background: var(--ui-fg);
+    color: var(--ui-card);
+    border-color: var(--ui-fg);
+  }
+  .swatch-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex: 0 0 9px;
+    border: 1px solid rgba(128,128,128,0.35);
+  }
+  .stage-env {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .env-note {
+    font-size: 11.5px;
+    color: var(--ui-muted);
+  }
+
+  /* Stage canvas simulates T3 thread surface in dark or light */
+  .stage-canvas {
+    border-radius: 8px;
+    padding: 18px;
+    border: 1px solid var(--ui-border);
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+  .stage-canvas[data-theme="dark"] {
+    background: #0d0f12;
+    color: #eef1f5;
+    border-color: #242933;
+  }
+  .stage-canvas[data-theme="light"] {
+    background: #f9fafb;
+    color: #14171c;
+    border-color: #dde2ea;
+  }
+
+  /* Shared preview mechanics */
+  .pv-wrap { display: flex; flex-direction: column; gap: 13px; }
+  .pv-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .pv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; }
+  .pv-headline { margin: 0; font-size: 17px; line-height: 1.3; }
+  .pv-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .pv-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 13px; line-height: 1.46; }
+  .pv-list li { position: relative; padding-left: 14px; }
+  .pv-step-svg { width: 100%; height: auto; display: block; }
+  .pv-next { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+  .pv-next-label { font-size: 11.5px; font-weight: 700; }
+  .pv-next p { margin: 0; }
+  .pv-code { font-family: var(--ui-mono); font-size: 11.5px; padding: 1px 4px; border-radius: 3px; }
+  .pv-tabs { display: inline-flex; align-items: center; }
+  .pv-tab {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  [hidden] { display: none !important; }
+
+  /* ---------------------------------------------------------
+     DIRECTION A: EDITORIAL BROADSHEET (Ink & Rule)
+     --------------------------------------------------------- */
+  .pv[data-dir="A"][data-theme="dark"] {
+    --a-bg: #121311;
+    --a-tint: #191b17;
+    --a-fg: #ede9e0;
+    --a-muted: #9b9588;
+    --a-rule: #34362f;
+    --a-accent: #e0533c;
+    --a-ok: #74b886;
+    --a-code: #1f221d;
+  }
+  .pv[data-dir="A"][data-theme="light"] {
+    --a-bg: #f8f5ee;
+    --a-tint: #efeae0;
+    --a-fg: #181613;
+    --a-muted: #5d584f;
+    --a-rule: #cfc8ba;
+    --a-accent: #c23b22;
+    --a-ok: #26693c;
+    --a-code: #e8e2d5;
+  }
+  .pv[data-dir="A"] {
+    background: var(--a-bg);
+    color: var(--a-fg);
+    padding: 16px 18px;
+    border-top: 2px solid var(--a-fg);
+    border-bottom: 1px solid var(--a-rule);
+    font-family: var(--ui-sans);
+  }
+  .pv[data-dir="A"] .pv-topbar {
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--a-rule);
+  }
+  .pv[data-dir="A"] .pv-status {
+    font-weight: 600;
+    color: var(--a-ok);
+  }
+  .pv[data-dir="A"] .pv-project {
+    color: var(--a-muted);
+    font-style: italic;
+    font-family: var(--ui-serif);
+  }
+  .pv[data-dir="A"] .pv-tabs { gap: 14px; }
+  .pv[data-dir="A"] .pv-tab {
+    padding: 3px 0 5px;
+    color: var(--a-muted);
+    border-bottom: 2px solid transparent;
+  }
+  .pv[data-dir="A"] .pv-tab[aria-selected="true"] {
+    color: var(--a-fg);
+    border-bottom-color: var(--a-accent);
+  }
+  .pv[data-dir="A"] .pv-headline {
+    font-family: var(--ui-serif);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+  }
+  .pv[data-dir="A"] .pv-flow {
+    padding: 6px 0 10px;
+    border-bottom: 1px solid var(--a-rule);
+  }
+  .pv[data-dir="A"] .pv-cols {
+    gap: 0;
+  }
+  .pv[data-dir="A"] .pv-col {
+    padding: 2px 16px 2px 0;
+  }
+  .pv[data-dir="A"] .pv-col + .pv-col {
+    padding: 2px 0 2px 16px;
+    border-left: 1px solid var(--a-rule);
+  }
+  .pv[data-dir="A"] .pv-col-head {
+    margin: 0 0 8px;
+    font-family: var(--ui-serif);
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--a-fg);
+  }
+  .pv[data-dir="A"] .pv-list li { padding-left: 18px; }
+  .pv[data-dir="A"] .pv-list li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 9px;
+    width: 10px;
+    height: 1.5px;
+    background: var(--a-accent);
+  }
+  .pv[data-dir="A"] .pv-next {
+    padding: 11px 14px;
+    background: var(--a-tint);
+    border-top: 1.5px solid var(--a-accent);
+  }
+  .pv[data-dir="A"] .pv-next-label {
+    color: var(--a-accent);
+    font-family: var(--ui-serif);
+    font-style: italic;
+    font-size: 12.5px;
+  }
+  .pv[data-dir="A"] .pv-code { background: var(--a-code); color: var(--a-fg); }
+
+  /* ---------------------------------------------------------
+     DIRECTION B: PRECISION INSTRUMENT / BRAUN MANUAL (Grid & Spec)
+     --------------------------------------------------------- */
+  .pv[data-dir="B"][data-theme="dark"] {
+    --b-bg: #141618;
+    --b-cell: #1a1d20;
+    --b-fg: #f1f3f5;
+    --b-muted: #939ba6;
+    --b-line: #2d3238;
+    --b-accent: #f5821f;
+    --b-accent-fg: #111315;
+    --b-ok: #2ec4b6;
+    --b-code: #23272d;
+  }
+  .pv[data-dir="B"][data-theme="light"] {
+    --b-bg: #f1f2f4;
+    --b-cell: #ffffff;
+    --b-fg: #121417;
+    --b-muted: #58606b;
+    --b-line: #c7ccd4;
+    --b-accent: #d96300;
+    --b-accent-fg: #ffffff;
+    --b-ok: #0e8a7d;
+    --b-code: #e6e9ee;
+  }
+  .pv[data-dir="B"] {
+    background: var(--b-bg);
+    color: var(--b-fg);
+    border: 1px solid var(--b-line);
+    border-radius: 2px;
+  }
+  .pv[data-dir="B"] .pv-wrap { gap: 0; }
+  .pv[data-dir="B"] .pv-topbar {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--b-line);
+    background: var(--b-cell);
+  }
+  .pv[data-dir="B"] .pv-status {
+    font-family: var(--ui-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--b-ok);
+  }
+  .pv[data-dir="B"] .pv-project {
+    font-family: var(--ui-mono);
+    font-size: 11.5px;
+    color: var(--b-muted);
+  }
+  .pv[data-dir="B"] .pv-tabs {
+    border: 1px solid var(--b-line);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .pv[data-dir="B"] .pv-tab {
+    font-family: var(--ui-mono);
+    font-size: 11.5px;
+    padding: 4px 10px;
+    color: var(--b-muted);
+    background: var(--b-bg);
+  }
+  .pv[data-dir="B"] .pv-tab + .pv-tab { border-left: 1px solid var(--b-line); }
+  .pv[data-dir="B"] .pv-tab[aria-selected="true"] {
+    background: var(--b-accent);
+    color: var(--b-accent-fg);
+  }
+  .pv[data-dir="B"] .pv-flow {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--b-line);
+  }
+  .pv[data-dir="B"] .pv-headline {
+    padding: 12px 14px;
+    font-size: 15.5px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    border-bottom: 1px solid var(--b-line);
+    background: var(--b-cell);
+  }
+  .pv[data-dir="B"] .pv-cols { gap: 0; }
+  .pv[data-dir="B"] .pv-col {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--b-line);
+  }
+  .pv[data-dir="B"] .pv-col + .pv-col { border-left: 1px solid var(--b-line); }
+  .pv[data-dir="B"] .pv-col-head {
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--b-fg);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pv[data-dir="B"] .pv-col-head::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    background: var(--b-accent);
+    display: inline-block;
+  }
+  .pv[data-dir="B"] .pv-list li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 7px;
+    width: 5px;
+    height: 2px;
+    background: var(--b-muted);
+  }
+  .pv[data-dir="B"] .pv-next {
+    padding: 11px 14px;
+    background: var(--b-cell);
+    border-left: 3px solid var(--b-accent);
+  }
+  .pv[data-dir="B"] .pv-next-label {
+    font-family: var(--ui-mono);
+    color: var(--b-accent);
+  }
+  .pv[data-dir="B"] .pv-code { background: var(--b-code); color: var(--b-fg); }
+
+  /* ---------------------------------------------------------
+     DIRECTION C: NORDIC STUDIO (Tonal & Calm — Marine + Citron)
+     --------------------------------------------------------- */
+  .pv[data-dir="C"][data-theme="dark"] {
+    --c-bg: #0e1820;
+    --c-surface: #162430;
+    --c-surface-2: #1c2e3d;
+    --c-fg: #edf4f7;
+    --c-muted: #8fa9b9;
+    --c-accent: #e8b931;
+    --c-accent-fg: #101b23;
+    --c-ok: #36c98c;
+    --c-code: #203445;
+  }
+  .pv[data-dir="C"][data-theme="light"] {
+    --c-bg: #eef4f7;
+    --c-surface: #ffffff;
+    --c-surface-2: #e3edf3;
+    --c-fg: #10212d;
+    --c-muted: #4b6577;
+    --c-accent: #145e78;
+    --c-accent-fg: #ffffff;
+    --c-ok: #147d58;
+    --c-code: #e2ecf2;
+  }
+  .pv[data-dir="C"] {
+    background: var(--c-bg);
+    color: var(--c-fg);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .pv[data-dir="C"] .pv-status {
+    font-weight: 650;
+    color: var(--c-ok);
+  }
+  .pv[data-dir="C"] .pv-project { color: var(--c-muted); }
+  .pv[data-dir="C"] .pv-tabs {
+    background: var(--c-surface);
+    padding: 3px;
+    border-radius: 999px;
+    gap: 2px;
+  }
+  .pv[data-dir="C"] .pv-tab {
+    padding: 4px 12px;
+    border-radius: 999px;
+    color: var(--c-muted);
+  }
+  .pv[data-dir="C"] .pv-tab[aria-selected="true"] {
+    background: var(--c-accent);
+    color: var(--c-accent-fg);
+  }
+  .pv[data-dir="C"] .pv-headline {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+  .pv[data-dir="C"] .pv-flow {
+    background: var(--c-surface);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .pv[data-dir="C"] .pv-col {
+    background: var(--c-surface);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .pv[data-dir="C"] .pv-col-head {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--c-fg);
+  }
+  .pv[data-dir="C"] .pv-list li::before {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: 7px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--c-accent);
+  }
+  .pv[data-dir="C"] .pv-next {
+    background: var(--c-surface-2);
+    border-radius: 12px;
+    padding: 13px 16px;
+  }
+  .pv[data-dir="C"] .pv-next-label { color: var(--c-accent); }
+  .pv[data-dir="C"] .pv-code { background: var(--c-code); color: var(--c-fg); }
+
+  /* ---------------------------------------------------------
+     DIRECTION D: CARBON DISPATCH (Stark & Punchy — Carbon + Chartreuse)
+     --------------------------------------------------------- */
+  .pv[data-dir="D"][data-theme="dark"] {
+    --d-bg: #0b0c0d;
+    --d-surface: #141618;
+    --d-fg: #fafafa;
+    --d-muted: #9ca3af;
+    --d-line: #2d3136;
+    --d-bar-bg: #f4f4f5;
+    --d-bar-fg: #0b0c0d;
+    --d-accent: #b8f135;
+    --d-accent-fg: #0b0c0d;
+    --d-ok: #b8f135;
+    --d-code: #1f2226;
+  }
+  .pv[data-dir="D"][data-theme="light"] {
+    --d-bg: #ffffff;
+    --d-surface: #f4f5f6;
+    --d-fg: #0a0b0d;
+    --d-muted: #4b5563;
+    --d-line: #18181b;
+    --d-bar-bg: #0f1114;
+    --d-bar-fg: #fafafa;
+    --d-accent: #b8f135;
+    --d-accent-fg: #0a0b0d;
+    --d-ok: #1f6f18;
+    --d-code: #e5e7eb;
+  }
+  .pv[data-dir="D"] {
+    background: var(--d-bg);
+    color: var(--d-fg);
+    border: 1.5px solid var(--d-line);
+    border-radius: 0;
+    padding: 0;
+  }
+  .pv[data-dir="D"] .pv-wrap { gap: 0; }
+  .pv[data-dir="D"] .pv-topbar {
+    background: var(--d-bar-bg);
+    color: var(--d-bar-fg);
+    padding: 9px 14px;
+  }
+  .pv[data-dir="D"] .pv-status {
+    font-weight: 700;
+    font-size: 12.5px;
+    color: var(--d-bar-fg);
+  }
+  .pv[data-dir="D"] .pv-project {
+    font-family: var(--ui-mono);
+    font-size: 11.5px;
+    opacity: 0.72;
+  }
+  .pv[data-dir="D"] .pv-tabs { gap: 4px; }
+  .pv[data-dir="D"] .pv-tab {
+    padding: 3px 10px;
+    color: var(--d-bar-fg);
+    opacity: 0.72;
+    border: 1px solid transparent;
+  }
+  .pv[data-dir="D"] .pv-tab[aria-selected="true"] {
+    opacity: 1;
+    background: var(--d-accent);
+    color: var(--d-accent-fg);
+  }
+  .pv[data-dir="D"] .pv-flow {
+    padding: 12px 14px 4px;
+  }
+  .pv[data-dir="D"] .pv-headline {
+    padding: 10px 14px 12px;
+    font-size: 17px;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+  }
+  .pv[data-dir="D"] .pv-cols {
+    padding: 0 14px 14px;
+    gap: 10px;
+  }
+  .pv[data-dir="D"] .pv-col {
+    background: var(--d-surface);
+    border: 1px solid var(--d-line);
+    padding: 13px 14px;
+  }
+  .pv[data-dir="D"] .pv-col-head {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+  }
+  .pv[data-dir="D"] .pv-list li::before {
+    content: "\25B8";
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: var(--d-ok);
+    font-size: 12px;
+  }
+  .pv[data-dir="D"] .pv-next {
+    margin: 0 14px 14px;
+    padding: 11px 14px;
+    background: var(--d-surface);
+    border: 1.5px solid var(--d-line);
+    border-left: 5px solid var(--d-accent);
+  }
+  .pv[data-dir="D"] .pv-next-label {
+    color: var(--d-fg);
+    font-family: var(--ui-mono);
+  }
+  .pv[data-dir="D"] .pv-code { background: var(--d-code); color: var(--d-fg); }
+
+  /* =========================================================
+     DECISION ITEMS BELOW STAGE
+     ========================================================= */
+  .items-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .item-card {
+    background: var(--ui-card);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .item-card.decided {
+    border-color: color-mix(in srgb, var(--ui-ok) 45%, var(--ui-border));
+  }
+  .item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .item-title {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+  }
+  .item-state {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ui-muted);
+  }
+  .item-card.decided .item-state { color: var(--ui-ok); }
+  .item-desc {
+    margin: -4px 0 0;
+    font-size: 12.5px;
+    color: var(--ui-muted);
+  }
+
+  /* Visual specimen grid inside decision cards */
+  .specimens {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .specimens.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .spec {
+    border: 1px solid var(--ui-border);
+    border-radius: 6px;
+    padding: 9px 10px;
+    background: var(--ui-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: border-color 0.14s ease, transform 0.14s ease;
+  }
+  .spec:hover { border-color: var(--ui-accent); }
+  .spec.picked {
+    border-color: var(--ui-accent);
+    box-shadow: inset 0 0 0 1px var(--ui-accent);
+  }
+  .spec-label {
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .spec-note {
+    font-size: 11.5px;
+    color: var(--ui-muted);
+    line-height: 1.35;
+  }
+
+  /* Palette swatch strip */
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    height: 22px;
+  }
+  .sw {
+    border-radius: 3px;
+    border: 1px solid rgba(128,128,128,0.28);
+  }
+  .swatch-pair {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .swatch-cap {
+    font-family: var(--ui-mono);
+    font-size: 10px;
+    color: var(--ui-muted);
+  }
+
+  /* Choice buttons row */
+  .choice-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .opt-btn {
+    appearance: none;
+    border: 1px solid var(--ui-border);
+    background: transparent;
+    color: var(--ui-fg);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+  .opt-btn:hover { background: var(--ui-subtle); }
+  .opt-btn[aria-pressed="true"] {
+    background: var(--ui-accent);
+    border-color: var(--ui-accent);
+    color: var(--ui-accent-fg);
+  }
+  .opt-btn.opt-muted[aria-pressed="true"] {
+    background: var(--ui-fg);
+    border-color: var(--ui-fg);
+    color: var(--ui-card);
+  }
+
+  .blend-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--ui-subtle);
+    border: 1px dashed var(--ui-border);
+    font-size: 12.5px;
+  }
+  .blend-box label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .note-input, .overall-textarea {
+    width: 100%;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--ui-fg);
+    background: transparent;
+    border: 1px solid var(--ui-border);
+    border-radius: 6px;
+    padding: 7px 10px;
+  }
+  .note-input:focus, .overall-textarea:focus {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: -1px;
+  }
+
+  /* Export footer */
+  .export-card {
+    background: var(--ui-card);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .export-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .copy-feedback { font-size: 12px; font-weight: 600; color: var(--ui-ok); }
+  .export-hint { font-size: 12px; color: var(--ui-muted); margin: 0; }
+  details.json-preview summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ui-muted);
+    user-select: none;
+  }
+  pre.json-out {
+    margin: 8px 0 0;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--ui-subtle);
+    border: 1px solid var(--ui-border);
+    font-family: var(--ui-mono);
+    font-size: 11.5px;
+    line-height: 1.45;
+    overflow-x: auto;
+    max-height: 260px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Mini switcher specimens */
+  .mini-sw { display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; font-size: 11px; font-weight: 650; }
+  .mini-a { gap: 10px; border-bottom: 1px solid #8884; padding-bottom: 2px; }
+  .mini-a span:first-child { border-bottom: 2px solid #e0533c; padding-bottom: 2px; }
+  .mini-b { border: 1px solid #666; border-radius: 2px; overflow: hidden; font-family: var(--ui-mono); gap: 0; }
+  .mini-b span { padding: 2px 7px; }
+  .mini-b span:first-child { background: #f5821f; color: #111; }
+  .mini-c { background: #162430; color: #8fa9b9; padding: 2px; border-radius: 999px; }
+  .mini-c span { padding: 2px 8px; border-radius: 999px; }
+  .mini-c span:first-child { background: #e8b931; color: #101b23; }
+  .mini-d { background: #0f1114; color: #fafafa; padding: 2px; }
+  .mini-d span { padding: 2px 7px; }
+  .mini-d span:first-child { background: #b8f135; color: #0a0b0d; }
+
+  @media (min-width: 820px) {
+    .board { padding: 20px 16px; }
+  }
+  @media (max-width: 640px) {
+    .pv-cols, .specimens, .specimens.cols-3 { grid-template-columns: 1fr; }
+    .pv[data-dir="A"] .pv-col, .pv[data-dir="A"] .pv-col + .pv-col { padding: 6px 0; border-left: 0; }
+    .pv[data-dir="A"] .pv-col + .pv-col { border-top: 1px solid var(--a-rule); }
+    .pv[data-dir="B"] .pv-col + .pv-col { border-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="board">
+  <header class="board-head">
+    <div>
+      <h1 class="board-title">Inline Reply Visual Direction &mdash; Round 1</h1>
+      <p class="board-sub">Compare 4 non-AI visual directions live below, pick your favorites (or blend), then copy or download the JSON.</p>
+    </div>
+    <div class="head-controls">
+      <span class="progress-pill" id="progress-badge">0 / 5 decided</span>
+      <button type="button" class="btn btn-primary" id="top-copy-btn">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>
+        Copy JSON
+      </button>
+      <button type="button" class="btn" id="top-dl-btn">Download JSON</button>
+    </div>
+  </header>
+
+  <!-- LIVE INTERACTIVE STAGE -->
+  <section class="stage-shell" aria-label="Live interactive style stage">
+    <div class="stage-toolbar">
+      <div class="stage-dirs" role="group" aria-label="Preview a visual direction">
+        <button type="button" class="stage-btn" data-stage-dir="A" aria-pressed="true"><span class="swatch-dot" style="background:#e0533c"></span>A &middot; Broadsheet</button>
+        <button type="button" class="stage-btn" data-stage-dir="B" aria-pressed="false"><span class="swatch-dot" style="background:#f5821f"></span>B &middot; Instrument</button>
+        <button type="button" class="stage-btn" data-stage-dir="C" aria-pressed="false"><span class="swatch-dot" style="background:#e8b931"></span>C &middot; Nordic</button>
+        <button type="button" class="stage-btn" data-stage-dir="D" aria-pressed="false"><span class="swatch-dot" style="background:#b8f135"></span>D &middot; Carbon</button>
+      </div>
+      <div class="stage-env">
+        <span class="env-note" id="preview-caption">Previewing A (decision stays undecided until you pick below)</span>
+        <button type="button" class="btn" id="stage-theme-btn" aria-label="Toggle stage light or dark theme">Light preview</button>
+      </div>
+    </div>
+
+    <div class="stage-canvas" id="stage-canvas" data-theme="dark">
+      <div class="pv" id="live-pv" data-dir="A" data-theme="dark">
+        <div class="pv-wrap">
+          <div class="pv-topbar">
+            <div class="pv-meta">
+              <span class="pv-status" id="pv-status">Shipped &middot; 27/27 tests passing</span>
+              <span class="pv-project" id="pv-project" data-plain="email-triage" data-tech="email-triage · main 7269cd5">email-triage</span>
+            </div>
+            <div class="pv-tabs" role="tablist" aria-label="Preview reply mode">
+              <button type="button" class="pv-tab" data-pv-mode="plain" role="tab" aria-selected="true">Plain</button>
+              <button type="button" class="pv-tab" data-pv-mode="tech" role="tab" aria-selected="false">Technical</button>
+            </div>
+          </div>
+
+          <div class="pv-flow" id="pv-flow"></div>
+
+          <!-- PLAIN SAMPLE -->
+          <div id="pv-plain">
+            <p class="pv-headline">Core safety and approval protections are shipped &mdash; ready for speed and UI polish.</p>
+            <div class="pv-cols" style="margin-top: 10px;">
+              <div class="pv-col">
+                <h3 class="pv-col-head">Safety &amp; Undo</h3>
+                <ul class="pv-list">
+                  <li><strong>Clean folder renames:</strong> Clears stale cache and resets outdated decisions automatically.</li>
+                  <li><strong>Safer archiving:</strong> Skips mail already in All Mail and stops if Gmail can't verify the move.</li>
+                  <li><strong>Honest Undo:</strong> Verifies mail still exists before reporting success.</li>
+                </ul>
+              </div>
+              <div class="pv-col">
+                <h3 class="pv-col-head">Trustworthy Approvals</h3>
+                <ul class="pv-list">
+                  <li><strong>No stale approvals:</strong> Blocks Approve if a batch changed after you reviewed it.</li>
+                  <li><strong>No fake confidence:</strong> Unscored items show plainly as <em>Unscored</em> at the top.</li>
+                  <li><strong>Clearer filter warnings:</strong> Reminds you Approve covers all active rows + risk chips.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- TECHNICAL SAMPLE -->
+          <div id="pv-tech" hidden>
+            <p class="pv-headline">Shipped Milestones A (P0) &amp; B (P1) on <span class="pv-code">origin/main</span> (<span class="pv-code">7269cd5</span>).</p>
+            <div class="pv-cols" style="margin-top: 10px;">
+              <div class="pv-col">
+                <h3 class="pv-col-head">Milestone A &mdash; P0 Safety</h3>
+                <ul class="pv-list">
+                  <li><strong>A1:</strong> <span class="pv-code">renameCachedFolderState</span> purges <span class="pv-code">ephemeral_bodies</span>; resets triage on <span class="pv-code">uidvalidity</span> change.</li>
+                  <li><strong>A2:</strong> <span class="pv-code">safeArchive</span> refuses All Mail and throws on failed <span class="pv-code">UID SEARCH</span>.</li>
+                  <li><strong>A3:</strong> <span class="pv-code">resolveUndoTargetUid</span> checks live destination presence + <span class="pv-code">uidMap</span>.</li>
+                </ul>
+              </div>
+              <div class="pv-col">
+                <h3 class="pv-col-head">Milestone B &mdash; P1 Integrity</h3>
+                <ul class="pv-list">
+                  <li><strong>B1:</strong> SHA-256 <span class="pv-code">approval_revision</span>; <span class="pv-code">POST /execute</span> returns <span class="pv-code">409 Conflict</span> on drift.</li>
+                  <li><strong>B2:</strong> Dropped synthetic <span class="pv-code">0.95</span>; binds <span class="pv-code">decision_action_type = action_type</span>.</li>
+                  <li><strong>B3:</strong> Filtered-view warning banner + zero-IMAP exception chips (<span class="pv-code">app.ts</span>).</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="pv-next">
+            <span class="pv-next-label">Next step</span>
+            <p id="pv-next-text" data-plain="Start speed &amp; UI polish now, or pause while you restart the app and try these safety fixes?" data-tech="Proceed to Milestone C (C1 summary endpoint + C2 DOM navigation), or pause to test P0/P1?">Start speed &amp; UI polish now, or pause while you restart the app and try these safety fixes?</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DECISION CARDS -->
+  <section class="items-stack" id="items-container" aria-label="Style decisions"></section>
+
+  <!-- OVERALL NOTES + EXPORT -->
+  <section class="export-card" aria-label="Overall feedback and JSON export">
+    <div>
+      <h2 class="item-title" style="margin-bottom:6px;">Overall notes (optional)</h2>
+      <textarea class="overall-textarea" id="overall-notes" rows="2" placeholder="Anything else about vibe, density, fonts, or colors across directions..."></textarea>
+    </div>
+    <div class="export-actions">
+      <div class="action-group">
+        <button type="button" class="btn btn-primary" id="copy-btn">Copy JSON</button>
+        <button type="button" class="btn" id="dl-btn">Download JSON</button>
+        <button type="button" class="btn btn-ghost" id="reset-btn">Reset Draft</button>
+        <span class="copy-feedback" id="copy-status" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+    <p class="export-hint">You can export anytime (even with undecided items). Paste the copied JSON into chat or share the downloaded <code>inline-reply-style-r1-decisions.json</code> file.</p>
+    <details class="json-preview" id="json-details">
+      <summary>Live JSON Preview</summary>
+      <pre class="json-out" id="json-out"></pre>
+    </details>
+  </section>
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = "decision-board:agent-office:inline-reply-style-r1";
+  const SOURCE_COMMIT = "e745840";
+
+  const LEGEND = {
+    A: "Direction A — Editorial Broadsheet (Ink & Rule)",
+    B: "Direction B — Precision Instrument (Grid & Spec)",
+    C: "Direction C — Nordic Studio (Tonal & Calm)",
+    D: "Direction D — Carbon Dispatch (Stark & Punchy)"
+  };
+
+  const PALETTE_TOKENS = {
+    A: { name: "Ink & Vermilion", dark: { bg: "#121311", surface: "#191b17", fg: "#ede9e0", accent: "#e0533c", ok: "#74b886" }, light: { bg: "#f8f5ee", surface: "#efeae0", fg: "#181613", accent: "#c23b22", ok: "#26693c" } },
+    B: { name: "Graphite & Signal Orange", dark: { bg: "#141618", surface: "#1a1d20", fg: "#f1f3f5", accent: "#f5821f", ok: "#2ec4b6" }, light: { bg: "#f1f2f4", surface: "#ffffff", fg: "#121417", accent: "#d96300", ok: "#0e8a7d" } },
+    C: { name: "Deep Marine & Citron", dark: { bg: "#0e1820", surface: "#162430", fg: "#edf4f7", accent: "#e8b931", ok: "#36c98c" }, light: { bg: "#eef4f7", surface: "#ffffff", fg: "#10212d", accent: "#145e78", ok: "#147d58" } },
+    D: { name: "Carbon & Chartreuse", dark: { bg: "#0b0c0d", surface: "#141618", fg: "#fafafa", accent: "#b8f135", ok: "#b8f135" }, light: { bg: "#ffffff", surface: "#f4f5f6", fg: "#0a0b0d", accent: "#b8f135", ok: "#1f6f18" } }
+  };
+
+  const ITEMS = [
+    {
+      id: "overall-direction",
+      title: "1. Overall Visual Direction",
+      desc: "Click any card to preview it in the live stage above, or pick your favorite overall vibe.",
+      previewOnClick: true,
+      options: [
+        { key: "A", label: "A · Broadsheet", note: "Editorial serif headline, hairline rules, zero boxes — reads like The Economist." },
+        { key: "B", label: "B · Instrument", note: "Braun manual / Swiss spec grid, locked hairline cells, sharp 2px edges." },
+        { key: "C", label: "C · Nordic Studio", note: "Calm, borderless tonal surfaces, generous softness, easy on the eyes." },
+        { key: "D", label: "D · Carbon Dispatch", note: "Bold inverted top strip, sharp 0px edges, punchy high-contrast scan." }
+      ]
+    },
+    {
+      id: "color-palette",
+      title: "2. Color Palette (Dark + Light)",
+      desc: "Pick the color world you enjoy reading ten times a day — you can mix a palette from one direction with the layout of another.",
+      previewOnClick: true,
+      kind: "palette",
+      options: [
+        { key: "A", label: "A · Ink & Vermilion", note: "Charcoal/newsprint + warm vermilion accent + botanical green." },
+        { key: "B", label: "B · Graphite & Orange", note: "Anodized graphite/steel + Braun signal orange + industrial teal." },
+        { key: "C", label: "C · Marine & Citron", note: "Deep fjord blue/mist + sunlit citron gold + sea emerald." },
+        { key: "D", label: "D · Carbon & Chartreuse", note: "Pure carbon/stark white + electric chartreuse highlight." }
+      ]
+    },
+    {
+      id: "surface-framing",
+      title: "3. Framing & Container Style",
+      desc: "How sections separate from each other without feeling like generic rounded AI cards.",
+      previewOnClick: true,
+      options: [
+        { key: "A", label: "A · Hairline rules only", note: "No boxes at all — thin horizontal/vertical rules and typography do the work." },
+        { key: "B", label: "B · Locked spec grid", note: "Touching cells with 1px grid seams and sharp 2px corners." },
+        { key: "C", label: "C · Borderless tonal blocks", note: "Softly tinted rounded surfaces with zero 1px outlines." },
+        { key: "D", label: "D · High-contrast frames", note: "Crisp 0px boxes anchored by a solid inverted header bar." }
+      ]
+    },
+    {
+      id: "mode-switcher",
+      title: "4. Plain / Technical Switcher",
+      desc: "How the mode toggle feels at the top right of every reply.",
+      previewOnClick: true,
+      kind: "switcher",
+      options: [
+        { key: "A", label: "A · Editorial underline", note: "Plain text tabs with an accent rule underneath." },
+        { key: "B", label: "B · Hard-edged switch", note: "Square mono rocker switch with crisp orange fill." },
+        { key: "C", label: "C · Soft tonal pill", note: "Borderless rounded capsule that blends softly." },
+        { key: "D", label: "D · Inverted dispatch bar", note: "High-contrast highlight block set into the dark header." }
+      ]
+    },
+    {
+      id: "theme-integration",
+      title: "5. Signature Palette vs. T3 Theme Blending",
+      desc: "Should the reply carry its own distinct ground color, or sit seamlessly on T3 Code's background while keeping our signature accent & typography?",
+      options: [
+        { key: "A", label: "Own full palette", note: "Distinct tinted ground + accent (like the previews above) so replies feel like a designed artifact." },
+        { key: "B", label: "Blend ground, own accent", note: "Transparent thread ground so it melts into T3, but uses our chosen typography, framing, and signature accent colors." },
+        { key: "C", label: "Pure T3 variables", note: "Strictly use T3 Code's built-in theme colors; distinguish the template through layout and typography only." }
+      ]
+    }
+  ];
+
+  function defaultState() {
+    const items = {};
+    ITEMS.forEach(it => { items[it.id] = { choice: "undecided", blend_of: [], note: "" }; });
+    return { previewDir: "A", previewTheme: "dark", previewMode: "plain", items, overallNotes: "" };
+  }
+
+  let state = defaultState();
+  let dirty = false;
+
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && parsed.items) {
+        state = Object.assign(defaultState(), parsed);
+        ITEMS.forEach(it => {
+          if (!state.items[it.id]) state.items[it.id] = { choice: "undecided", blend_of: [], note: "" };
+        });
+      }
+    }
+  } catch (_) {}
+
+  function persist() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  function renderFlowSvg(dir, theme, mode) {
+    const p = PALETTE_TOKENS[dir][theme];
+    const isTech = mode === "tech";
+    const s1t = isTech ? "Milestone A (P0)" : "Safety & Undo";
+    const s1s = isTech ? "A1 · A2 · A3" : "Done";
+    const s2t = isTech ? "Milestone B (P1)" : "Honest Approvals";
+    const s2s = isTech ? "B1 · B2 · B3" : "Done";
+    const s3t = isTech ? "Milestone C (P2)" : "Speed & UI Polish";
+    const s3s = isTech ? "C1 · C2 · C3" : "Up next";
+
+    if (dir === "A") {
+      // Editorial hairline timeline with diamond markers
+      return `<svg class="pv-step-svg" viewBox="0 0 660 44" role="img" aria-label="Progress">
+        <line x1="18" y1="14" x2="642" y2="14" stroke="${p.fg}" stroke-opacity="0.24" stroke-width="1" />
+        <line x1="18" y1="14" x2="430" y2="14" stroke="${p.ok}" stroke-width="1.6" />
+        <polygon points="18,8 24,14 18,20 12,14" fill="${p.ok}" />
+        <text x="12" y="36" fill="${p.fg}" font-size="12" font-weight="600" font-family="Georgia, serif">${s1t} <tspan fill="${p.ok}" font-family="system-ui, sans-serif" font-size="11">(${s1s})</tspan></text>
+        <polygon points="240,8 246,14 240,20 234,14" fill="${p.ok}" />
+        <text x="234" y="36" fill="${p.fg}" font-size="12" font-weight="600" font-family="Georgia, serif">${s2t} <tspan fill="${p.ok}" font-family="system-ui, sans-serif" font-size="11">(${s2s})</tspan></text>
+        <polygon points="462,8 468,14 462,20 456,14" fill="${p.bg}" stroke="${p.accent}" stroke-width="1.8" />
+        <text x="456" y="36" fill="${p.accent}" font-size="12" font-weight="600" font-family="Georgia, serif">${s3t} <tspan font-family="system-ui, sans-serif" font-size="11">(${s3s})</tspan></text>
+      </svg>`;
+    }
+    if (dir === "B") {
+      // Braun schematic step blocks with crisp 2px corners
+      return `<svg class="pv-step-svg" viewBox="0 0 660 52" role="img" aria-label="Progress">
+        <rect x="2" y="4" width="198" height="44" rx="2" fill="${p.surface}" stroke="${p.ok}" stroke-width="1.2" />
+        <rect x="2" y="4" width="5" height="44" fill="${p.ok}" />
+        <text x="18" y="23" fill="${p.fg}" font-size="12" font-weight="700" font-family="system-ui, sans-serif">${s1t}</text>
+        <text x="18" y="39" fill="${p.ok}" font-size="10.5" font-family="ui-monospace, monospace">OK · ${s1s}</text>
+        <line x1="202" y1="26" x2="229" y2="26" stroke="${p.fg}" stroke-opacity="0.4" stroke-width="1.2" />
+        <rect x="231" y="4" width="198" height="44" rx="2" fill="${p.surface}" stroke="${p.ok}" stroke-width="1.2" />
+        <rect x="231" y="4" width="5" height="44" fill="${p.ok}" />
+        <text x="247" y="23" fill="${p.fg}" font-size="12" font-weight="700" font-family="system-ui, sans-serif">${s2t}</text>
+        <text x="247" y="39" fill="${p.ok}" font-size="10.5" font-family="ui-monospace, monospace">OK · ${s2s}</text>
+        <line x1="431" y1="26" x2="458" y2="26" stroke="${p.fg}" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="3 3" />
+        <rect x="460" y="4" width="198" height="44" rx="2" fill="${p.surface}" stroke="${p.accent}" stroke-width="1.2" stroke-dasharray="4 3" />
+        <text x="474" y="23" fill="${p.fg}" font-size="12" font-weight="700" font-family="system-ui, sans-serif">${s3t}</text>
+        <text x="474" y="39" fill="${p.accent}" font-size="10.5" font-family="ui-monospace, monospace">NEXT · ${s3s}</text>
+      </svg>`;
+    }
+    if (dir === "C") {
+      // Nordic smooth progress bar with soft circles
+      return `<svg class="pv-step-svg" viewBox="0 0 660 48" role="img" aria-label="Progress">
+        <rect x="10" y="13" width="640" height="4" rx="2" fill="${p.fg}" fill-opacity="0.12" />
+        <rect x="10" y="13" width="420" height="4" rx="2" fill="${p.ok}" />
+        <circle cx="16" cy="15" r="7" fill="${p.ok}" />
+        <text x="10" y="40" fill="${p.fg}" font-size="12" font-weight="600" font-family="system-ui, sans-serif">${s1t} · <tspan fill="${p.ok}">${s1s}</tspan></text>
+        <circle cx="236" cy="15" r="7" fill="${p.ok}" />
+        <text x="228" y="40" fill="${p.fg}" font-size="12" font-weight="600" font-family="system-ui, sans-serif">${s2t} · <tspan fill="${p.ok}">${s2s}</tspan></text>
+        <circle cx="458" cy="15" r="7" fill="${p.accent}" />
+        <text x="450" y="40" fill="${p.accent}" font-size="12" font-weight="650" font-family="system-ui, sans-serif">${s3t} · ${s3s}</text>
+      </svg>`;
+    }
+    // D: Carbon stark segmented bar
+    return `<svg class="pv-step-svg" viewBox="0 0 660 46" role="img" aria-label="Progress">
+      <rect x="0" y="4" width="214" height="38" fill="${p.surface}" stroke="${p.fg}" stroke-opacity="0.28" stroke-width="1" />
+      <rect x="0" y="4" width="214" height="3" fill="${p.accent}" />
+      <text x="12" y="24" fill="${p.fg}" font-size="12" font-weight="700" font-family="system-ui, sans-serif">${s1t}</text>
+      <text x="12" y="36" fill="${p.ok}" font-size="10.5" font-family="ui-monospace, monospace">${s1s}</text>
+      <rect x="223" y="4" width="214" height="38" fill="${p.surface}" stroke="${p.fg}" stroke-opacity="0.28" stroke-width="1" />
+      <rect x="223" y="4" width="214" height="3" fill="${p.accent}" />
+      <text x="235" y="24" fill="${p.fg}" font-size="12" font-weight="700" font-family="system-ui, sans-serif">${s2t}</text>
+      <text x="235" y="36" fill="${p.ok}" font-size="10.5" font-family="ui-monospace, monospace">${s2s}</text>
+      <rect x="446" y="4" width="214" height="38" fill="${p.surface}" stroke="${p.fg}" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="4 3" />
+      <text x="458" y="24" fill="${p.fg}" font-size="12" font-weight="700" font-family="system-ui, sans-serif">${s3t}</text>
+      <text x="458" y="36" fill="${p.fg}" fill-opacity="0.65" font-size="10.5" font-family="ui-monospace, monospace">${s3s}</text>
+    </svg>`;
+  }
+
+  function updateStage() {
+    const pv = document.getElementById("live-pv");
+    const canvas = document.getElementById("stage-canvas");
+    pv.dataset.dir = state.previewDir;
+    pv.dataset.theme = state.previewTheme;
+    canvas.dataset.theme = state.previewTheme;
+
+    document.querySelectorAll("[data-stage-dir]").forEach(btn => {
+      btn.setAttribute("aria-pressed", btn.dataset.stageDir === state.previewDir ? "true" : "false");
+    });
+
+    const themeBtn = document.getElementById("stage-theme-btn");
+    themeBtn.textContent = state.previewTheme === "dark" ? "Light preview" : "Dark preview";
+
+    const cap = document.getElementById("preview-caption");
+    const rec = state.items["overall-direction"];
+    cap.textContent = `Previewing ${state.previewDir} (${rec.choice === "undecided" ? "decision still undecided" : "recorded: " + rec.choice})`;
+
+    document.querySelectorAll("[data-pv-mode]").forEach(btn => {
+      btn.setAttribute("aria-selected", btn.dataset.pvMode === state.previewMode ? "true" : "false");
+    });
+    document.getElementById("pv-plain").hidden = state.previewMode !== "plain";
+    document.getElementById("pv-tech").hidden = state.previewMode !== "tech";
+
+    ["pv-project", "pv-next-text"].forEach(id => {
+      const el = document.getElementById(id);
+      el.textContent = el.dataset[state.previewMode];
+    });
+
+    document.getElementById("pv-flow").innerHTML = renderFlowSvg(state.previewDir, state.previewTheme, state.previewMode);
+  }
+
+  function specimenVisual(item, opt) {
+    if (item.kind === "palette") {
+      const tok = PALETTE_TOKENS[opt.key];
+      const d = tok.dark, l = tok.light;
+      return `
+        <div class="swatch-pair">
+          <div class="swatches">
+            <span class="sw" style="background:${d.bg}" title="Dark ground ${d.bg}"></span>
+            <span class="sw" style="background:${d.surface}" title="Dark surface ${d.surface}"></span>
+            <span class="sw" style="background:${d.accent}" title="Dark accent ${d.accent}"></span>
+            <span class="sw" style="background:${d.ok}" title="Dark status ${d.ok}"></span>
+          </div>
+          <span class="swatch-cap">Dark · ${d.accent}</span>
+          <div class="swatches">
+            <span class="sw" style="background:${l.bg}" title="Light ground ${l.bg}"></span>
+            <span class="sw" style="background:${l.surface}" title="Light surface ${l.surface}"></span>
+            <span class="sw" style="background:${l.accent}" title="Light accent ${l.accent}"></span>
+            <span class="sw" style="background:${l.ok}" title="Light status ${l.ok}"></span>
+          </div>
+          <span class="swatch-cap">Light · ${l.accent}</span>
+        </div>`;
+    }
+    if (item.kind === "switcher") {
+      const cls = { A: "mini-a", B: "mini-b", C: "mini-c", D: "mini-d" }[opt.key];
+      return `<div class="mini-sw ${cls}"><span>Plain</span><span>Technical</span></div>`;
+    }
+    return "";
+  }
+
+  function renderItems() {
+    const container = document.getElementById("items-container");
+    container.innerHTML = "";
+
+    ITEMS.forEach(item => {
+      const rec = state.items[item.id];
+      const card = document.createElement("article");
+      card.className = "item-card" + (rec.choice !== "undecided" ? " decided" : "");
+
+      const optMatch = item.options.find(o => o.key === rec.choice);
+      const stateLabel = rec.choice === "undecided"
+        ? "Undecided"
+        : rec.choice === "blend"
+          ? "Blend / Mix" + (rec.blend_of.length ? " (" + rec.blend_of.join(" + ") + ")" : "")
+          : rec.choice === "none"
+            ? "None / Rethink"
+            : optMatch ? optMatch.label : rec.choice;
+
+      const colsClass = item.options.length === 3 ? "specimens cols-3" : "specimens";
+      const specHtml = item.options.map(opt => {
+        const picked = rec.choice === opt.key ? " picked" : "";
+        return `
+          <div class="spec${picked}" data-pick-item="${item.id}" data-pick-key="${opt.key}" role="button" tabindex="0">
+            <div class="spec-label"><span>${opt.label}</span></div>
+            ${specimenVisual(item, opt)}
+            <div class="spec-note">${opt.note}</div>
+          </div>`;
+      }).join("");
+
+      const choiceBtns = item.options.map(opt => `
+        <button type="button" class="opt-btn" data-btn-item="${item.id}" data-btn-key="${opt.key}" aria-pressed="${rec.choice === opt.key ? "true" : "false"}">${opt.label}</button>
+      `).join("") + `
+        <button type="button" class="opt-btn opt-muted" data-btn-item="${item.id}" data-btn-key="blend" aria-pressed="${rec.choice === "blend" ? "true" : "false"}">Blend / Mix</button>
+        <button type="button" class="opt-btn opt-muted" data-btn-item="${item.id}" data-btn-key="none" aria-pressed="${rec.choice === "none" ? "true" : "false"}">None / Rethink</button>
+      `;
+
+      const blendHtml = rec.choice === "blend" ? `
+        <div class="blend-box">
+          <span>Combine:</span>
+          ${item.options.map(opt => `
+            <label>
+              <input type="checkbox" data-blend-item="${item.id}" data-blend-key="${opt.key}" ${rec.blend_of.includes(opt.key) ? "checked" : ""} />
+              ${opt.key}
+            </label>
+          `).join("")}
+        </div>` : "";
+
+      card.innerHTML = `
+        <div class="item-head">
+          <h2 class="item-title">${item.title}</h2>
+          <span class="item-state">${stateLabel}</span>
+        </div>
+        <p class="item-desc">${item.desc}</p>
+        <div class="${colsClass}">${specHtml}</div>
+        <div class="choice-row">${choiceBtns}</div>
+        ${blendHtml}
+        <input type="text" class="note-input" data-note-item="${item.id}" placeholder="Optional note for this dimension..." value="${escapeAttr(rec.note)}" />
+      `;
+      container.appendChild(card);
+    });
+
+    bindItemHandlers();
+    updateSummaryAndJson();
+  }
+
+  function escapeAttr(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function toggleChoice(itemId, key) {
+    const item = ITEMS.find(i => i.id === itemId);
+    const rec = state.items[itemId];
+    rec.choice = rec.choice === key ? "undecided" : key;
+    if (rec.choice !== "blend") rec.blend_of = [];
+    if (item && item.previewOnClick && ["A", "B", "C", "D"].includes(key)) {
+      state.previewDir = key;
+    }
+    dirty = true;
+    persist();
+    updateStage();
+    renderItems();
+  }
+
+  function bindItemHandlers() {
+    document.querySelectorAll("[data-btn-item]").forEach(btn => {
+      btn.addEventListener("click", () => toggleChoice(btn.dataset.btnItem, btn.dataset.btnKey));
+    });
+    document.querySelectorAll("[data-pick-item]").forEach(el => {
+      el.addEventListener("click", () => toggleChoice(el.dataset.pickItem, el.dataset.pickKey));
+      el.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleChoice(el.dataset.pickItem, el.dataset.pickKey);
+        }
+      });
+    });
+    document.querySelectorAll("[data-blend-item]").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const rec = state.items[cb.dataset.blendItem];
+        const k = cb.dataset.blendKey;
+        if (cb.checked && !rec.blend_of.includes(k)) rec.blend_of.push(k);
+        if (!cb.checked) rec.blend_of = rec.blend_of.filter(x => x !== k);
+        dirty = true;
+        persist();
+        renderItems();
+      });
+    });
+    document.querySelectorAll("[data-note-item]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        state.items[inp.dataset.noteItem].note = inp.value;
+        dirty = true;
+        persist();
+        updateSummaryAndJson();
+      });
+    });
+  }
+
+  function buildExportPayload() {
+    const counts = { A: 0, B: 0, C: 0, D: 0, blend: 0, none: 0, undecided: 0 };
+    const items = ITEMS.map(item => {
+      const rec = state.items[item.id];
+      if (Object.prototype.hasOwnProperty.call(counts, rec.choice)) counts[rec.choice] += 1;
+      const opt = item.options.find(o => o.key === rec.choice);
+      const choice_label = rec.choice === "undecided" ? "Undecided"
+        : rec.choice === "blend" ? "Blend / Mix"
+        : rec.choice === "none" ? "None / Rethink"
+        : opt ? opt.label : rec.choice;
+      const out = {
+        id: item.id,
+        title: item.title,
+        choice: rec.choice,
+        choice_label,
+        note: rec.note.trim()
+      };
+      if (rec.choice === "blend") out.blend_of = rec.blend_of.slice();
+      if (item.id === "color-palette" && PALETTE_TOKENS[rec.choice]) {
+        out.tokens = PALETTE_TOKENS[rec.choice];
+      }
+      return out;
+    });
+
+    return {
+      schema: "decision-board/v1",
+      project: "agent-office",
+      round: "inline-reply-style-r1",
+      source_commit: SOURCE_COMMIT,
+      exported_at: new Date().toISOString(),
+      legend: LEGEND,
+      summary_counts: counts,
+      items,
+      overall: {
+        notes: state.overallNotes.trim(),
+        last_previewed: { direction: state.previewDir, theme: state.previewTheme, mode: state.previewMode }
+      }
+    };
+  }
+
+  function updateSummaryAndJson() {
+    const decided = ITEMS.filter(it => state.items[it.id].choice !== "undecided").length;
+    const badge = document.getElementById("progress-badge");
+    badge.textContent = `${decided} / ${ITEMS.length} decided`;
+    badge.classList.toggle("all-done", decided === ITEMS.length);
+    document.getElementById("json-out").textContent = JSON.stringify(buildExportPayload(), null, 2);
+  }
+
+  function flashStatus(msg) {
+    const el = document.getElementById("copy-status");
+    el.textContent = msg;
+    clearTimeout(flashStatus._t);
+    flashStatus._t = setTimeout(() => { el.textContent = ""; }, 4000);
+  }
+
+  function copyJson() {
+    const text = JSON.stringify(buildExportPayload(), null, 2);
+    const done = (okMsg) => { dirty = false; flashStatus(okMsg); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => done("Copied JSON to clipboard.")).catch(() => fallbackCopy(text, done));
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+
+  function fallbackCopy(text, done) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (ok) { done("Copied JSON to clipboard."); return; }
+    } catch (_) {}
+    const details = document.getElementById("json-details");
+    details.open = true;
+    const pre = document.getElementById("json-out");
+    const range = document.createRange();
+    range.selectNodeContents(pre);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    flashStatus("Clipboard blocked — JSON selected below; press Ctrl+C.");
+  }
+
+  function downloadJson() {
+    const text = JSON.stringify(buildExportPayload(), null, 2);
+    const blob = new Blob([text], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "inline-reply-style-r1-decisions.json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    dirty = false;
+    flashStatus("Downloaded inline-reply-style-r1-decisions.json.");
+  }
+
+  // Stage controls
+  document.querySelectorAll("[data-stage-dir]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.previewDir = btn.dataset.stageDir;
+      persist();
+      updateStage();
+    });
+  });
+  document.getElementById("stage-theme-btn").addEventListener("click", () => {
+    state.previewTheme = state.previewTheme === "dark" ? "light" : "dark";
+    persist();
+    updateStage();
+  });
+  document.querySelectorAll("[data-pv-mode]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.previewMode = btn.dataset.pvMode;
+      persist();
+      updateStage();
+    });
+  });
+
+  // Overall notes + export buttons
+  const overallEl = document.getElementById("overall-notes");
+  overallEl.value = state.overallNotes;
+  overallEl.addEventListener("input", () => {
+    state.overallNotes = overallEl.value;
+    dirty = true;
+    persist();
+    updateSummaryAndJson();
+  });
+
+  document.getElementById("copy-btn").addEventListener("click", copyJson);
+  document.getElementById("top-copy-btn").addEventListener("click", copyJson);
+  document.getElementById("dl-btn").addEventListener("click", downloadJson);
+  document.getElementById("top-dl-btn").addEventListener("click", downloadJson);
+  document.getElementById("reset-btn").addEventListener("click", () => {
+    if (!confirm("Reset all selections and notes in this draft?")) return;
+    state = defaultState();
+    dirty = false;
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    overallEl.value = "";
+    updateStage();
+    renderItems();
+    flashStatus("Draft reset.");
+  });
+
+  window.addEventListener("beforeunload", (e) => {
+    if (!dirty) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+
+  updateStage();
+  renderItems();
+})();
+</script>
+</body>
+</html>
