@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dual-Mode Reply Template</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--foreground, #e5e7eb);
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { display: flex; flex-direction: column; gap: 12px; }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+
+  /* Top bar: status badge + mode toggle */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .status-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border, #334155);
+    background: var(--card, #111827);
+    color: var(--foreground, #e5e7eb);
+  }
+  .badge-ok {
+    border-color: color-mix(in srgb, var(--success, #22c55e) 40%, var(--border, #334155));
+    background: color-mix(in srgb, var(--success, #22c55e) 12%, transparent);
+    color: var(--success, #22c55e);
+  }
+  .badge-warn {
+    border-color: color-mix(in srgb, var(--warning, #f59e0b) 40%, var(--border, #334155));
+    background: color-mix(in srgb, var(--warning, #f59e0b) 12%, transparent);
+    color: var(--warning, #f59e0b);
+  }
+  .badge-err {
+    border-color: color-mix(in srgb, var(--destructive, #ef4444) 40%, var(--border, #334155));
+    background: color-mix(in srgb, var(--destructive, #ef4444) 12%, transparent);
+    color: var(--destructive, #ef4444);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .meta-chip {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11.5px;
+    color: var(--muted-foreground, var(--muted, #94a3b8));
+  }
+
+  /* Segmented switcher (Plain default | Technical) */
+  .segmented {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: var(--radius, 8px);
+    background: var(--secondary, var(--card, #1e293b));
+    border: 1px solid var(--border, #334155);
+    gap: 2px;
+  }
+  .seg-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted-foreground, var(--foreground, #cbd5e1));
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 4px 11px;
+    border-radius: calc(var(--radius, 8px) - 2px);
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+    white-space: nowrap;
+  }
+  .seg-btn:hover { color: var(--foreground, #f8fafc); }
+  .seg-btn[aria-selected="true"] {
+    background: var(--primary, #3b82f6);
+    color: var(--primary-foreground, #ffffff);
+    font-weight: 600;
+  }
+  .seg-btn:focus-visible { outline: 2px solid var(--ring, var(--primary, #3b82f6)); outline-offset: 1px; }
+
+  .headline { margin: 0; font-size: 16px; font-weight: 650; line-height: 1.35; letter-spacing: -0.01em; }
+
+  /* Optional horizontal milestone stepper */
+  .stepper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: var(--radius, 8px);
+    border: 1px solid var(--border, #334155);
+    background: var(--card, #111827);
+    min-width: 0;
+  }
+  .step.done { border-color: color-mix(in srgb, var(--success, #22c55e) 35%, var(--border, #334155)); }
+  .step.next { border-style: dashed; border-color: color-mix(in srgb, var(--info, var(--primary, #3b82f6)) 45%, var(--border, #334155)); }
+  .step-icon {
+    flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 11px; font-weight: 700;
+  }
+  .step.done .step-icon { background: color-mix(in srgb, var(--success, #22c55e) 16%, transparent); color: var(--success, #22c55e); }
+  .step.next .step-icon { background: color-mix(in srgb, var(--info, var(--primary, #3b82f6)) 14%, transparent); color: var(--info, var(--primary, #3b82f6)); }
+  .step-body { min-width: 0; display: flex; flex-direction: column; }
+  .step-title { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .step-sub { font-size: 11.5px; color: var(--muted-foreground, var(--muted, #94a3b8)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Cards and lists */
+  .card {
+    background: var(--card, #111827);
+    border: 1px solid var(--border, #334155);
+    border-radius: var(--radius, 8px);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card-title {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground, var(--muted, #94a3b8));
+  }
+  .tag {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--secondary, #1e293b);
+    color: var(--secondary-foreground, var(--foreground, #e5e7eb));
+  }
+
+  .bullets { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
+  .bullets li { position: relative; padding-left: 14px; font-size: 13.5px; line-height: 1.48; }
+  .bullets li::before {
+    content: ""; position: absolute; left: 0; top: 8px; width: 5px; height: 5px;
+    border-radius: 50%; background: var(--primary, #3b82f6); opacity: 0.7;
+  }
+  .bullets strong { font-weight: 620; color: var(--foreground, #f8fafc); }
+
+  .files-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+  .file-pill {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px; padding: 1px 6px; border-radius: 4px;
+    background: var(--code-background, var(--secondary, #1e293b));
+    border: 1px solid var(--border, #334155);
+    color: var(--muted-foreground, var(--foreground, #cbd5e1));
+  }
+  code {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 12px; padding: 1px 4px; border-radius: 4px;
+    background: var(--code-background, var(--secondary, #1e293b));
+  }
+
+  /* Optional adaptive SVG diagram container */
+  .diagram-card {
+    background: var(--card, #111827);
+    border: 1px solid var(--border, #334155);
+    border-radius: var(--radius, 8px);
+    padding: 14px 16px;
+  }
+  .diagram-svg { width: 100%; height: auto; display: block; }
+  .svg-box { fill: var(--secondary, #1e293b); stroke: var(--border, #334155); stroke-width: 1.2; }
+  .svg-box-accent { fill: var(--accent-surface, var(--secondary, #1e293b)); stroke: var(--primary, #3b82f6); stroke-width: 1.4; }
+  .svg-title { fill: var(--foreground, #f8fafc); font-size: 12.5px; font-weight: 600; font-family: var(--font-sans, system-ui, sans-serif); }
+  .svg-sub { fill: var(--muted-foreground, #94a3b8); font-size: 11px; font-family: var(--font-mono, ui-monospace, monospace); }
+  .svg-arrow { stroke: var(--muted-foreground, #94a3b8); stroke-width: 1.4; fill: none; }
+
+  .verify-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 14px; border-radius: var(--radius, 8px);
+    border: 1px solid color-mix(in srgb, var(--success, #22c55e) 35%, var(--border, #334155));
+    background: color-mix(in srgb, var(--success, #22c55e) 7%, var(--card, #111827));
+    font-size: 12.5px;
+  }
+
+  /* Shared Next Step callout */
+  .decision {
+    padding: 14px 16px;
+    border-radius: var(--radius, 8px);
+    border: 1px solid color-mix(in srgb, var(--primary, #3b82f6) 30%, var(--border, #334155));
+    box-shadow: inset 3px 0 0 var(--primary, #3b82f6);
+    background: var(--accent-surface, var(--card, #111827));
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .decision-label {
+    font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--primary, #3b82f6);
+  }
+  .decision-text { margin: 0; font-size: 13.5px; line-height: 1.45; }
+
+  .table-wrap { overflow-x: auto; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 560px) {
+    .stepper, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="status-group">
+      <span class="badge badge-ok"><span class="dot"></span>Status summary</span>
+      <span class="meta-chip" data-plain="project-name" data-tech="project-name · branch commit · Office #id">project-name</span>
+    </div>
+    <div class="segmented" role="tablist" aria-label="Detail level">
+      <button class="seg-btn" id="tab-plain" role="tab" aria-selected="true" aria-controls="panel-plain" data-mode="plain">Plain</button>
+      <button class="seg-btn" id="tab-tech" role="tab" aria-selected="false" aria-controls="panel-tech" data-mode="tech">Technical</button>
+    </div>
+  </div>
+
+  <!-- Optional shared adaptive SVG flow (remove if not needed) -->
+  <div class="diagram-card">
+    <svg class="diagram-svg" viewBox="0 0 680 76" role="img" aria-label="Flow overview">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground, #94a3b8)" />
+        </marker>
+      </defs>
+      <rect class="svg-box" x="4" y="10" width="196" height="56" rx="8" />
+      <text class="svg-title" x="102" y="34" text-anchor="middle" data-plain="Input / Trigger" data-tech="POST /api/action">Input / Trigger</text>
+      <text class="svg-sub" x="102" y="52" text-anchor="middle" data-plain="Plain concept" data-tech="schema + revision">Plain concept</text>
+
+      <line class="svg-arrow" x1="204" y1="38" x2="236" y2="38" marker-end="url(#arrow)" />
+
+      <rect class="svg-box-accent" x="242" y="10" width="196" height="56" rx="8" />
+      <text class="svg-title" x="340" y="34" text-anchor="middle" data-plain="Core Check" data-tech="verifyState()">Core Check</text>
+      <text class="svg-sub" x="340" y="52" text-anchor="middle" data-plain="Blocks stale changes" data-tech="409 on mismatch">Blocks stale changes</text>
+
+      <line class="svg-arrow" x1="442" y1="38" x2="474" y2="38" marker-end="url(#arrow)" />
+
+      <rect class="svg-box" x="480" y="10" width="196" height="56" rx="8" />
+      <text class="svg-title" x="578" y="34" text-anchor="middle" data-plain="Safe Result" data-tech="commit + audit">Safe Result</text>
+      <text class="svg-sub" x="578" y="52" text-anchor="middle" data-plain="Verified outcome" data-tech="SQLite + remote">Verified outcome</text>
+    </svg>
+  </div>
+
+  <!-- PLAIN MODE (Default) -->
+  <section id="panel-plain" role="tabpanel" aria-labelledby="tab-plain" class="stack">
+    <p class="headline">One-line plain-English outcome headline.</p>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">Area One</h3></div>
+        <ul class="bullets">
+          <li><strong>Bold lead-in:</strong> Plain description of what changed for the user or system.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3 class="card-title">Area Two</h3></div>
+        <ul class="bullets">
+          <li><strong>Bold lead-in:</strong> Plain description with zero code symbols or file paths.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- TECHNICAL MODE -->
+  <section id="panel-tech" role="tabpanel" aria-labelledby="tab-tech" class="stack" hidden>
+    <p class="headline">One-line technical summary with exact commit, files, or endpoint.</p>
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">Area One &mdash; Implementation</h3>
+        <span class="tag">P0</span>
+      </div>
+      <ul class="bullets">
+        <li><strong>Exact symbol:</strong> Full technical detail with <code>identifiers</code>, edge cases, and schemas.</li>
+      </ul>
+      <div class="files-row">
+        <span class="file-pill">src/example.ts</span>
+      </div>
+    </div>
+    <div class="verify-bar">
+      <span><strong>Verified:</strong> <code>test command</code></span>
+      <span><strong>N/N tests passing</strong></span>
+    </div>
+  </section>
+
+  <!-- Shared Next Step prompt -->
+  <div class="decision">
+    <span class="decision-label">Next Step</span>
+    <p class="decision-text" data-plain="Plain-English question or next option?" data-tech="Technical question or next milestone?">Plain-English question or next option?</p>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const tabs = Array.from(document.querySelectorAll('.seg-btn'));
+    const panels = {
+      plain: document.getElementById('panel-plain'),
+      tech: document.getElementById('panel-tech')
+    };
+    const adaptive = Array.from(document.querySelectorAll('[data-plain][data-tech]'));
+
+    function setMode(mode) {
+      tabs.forEach(btn => btn.setAttribute('aria-selected', btn.dataset.mode === mode ? 'true' : 'false'));
+      panels.plain.hidden = mode !== 'plain';
+      panels.tech.hidden = mode !== 'tech';
+      adaptive.forEach(el => {
+        el.textContent = el.dataset[mode];
+      });
+    }
+
+    tabs.forEach(btn => btn.addEventListener('click', () => setMode(btn.dataset.mode)));
+    document.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.key === '1') setMode('plain');
+      if (e.key === '2') setMode('tech');
+    });
+  })();
+</script>
+</body>
+</html>
