@@ -43,6 +43,20 @@ test("avatar lookup is read-only, opaque and stable across concurrent writers an
   expect(await run("other:" + key, "--emblem", "owl")).not.toBe(path);
 });
 
+test("offline geometric avatars work without Pillow and vary by key", async () => {
+  const first = await run("t3:thread-alpha", "--offline");
+  const second = await run("t3:thread-beta", "--offline");
+  expect(first).not.toBe(second);
+  const a = readFileSync(first);
+  const b = readFileSync(second);
+  expect(a.subarray(1, 4).toString()).toBe("PNG");
+  expect(a.readUInt32BE(16)).toBe(128);
+  expect(a.readUInt32BE(20)).toBe(128);
+  expect(a[25]).toBe(6); // RGBA
+  expect(a.equals(b)).toBe(false);
+  expect(await run("t3:thread-alpha")).toBe(first);
+});
+
 test("a missing image never publishes a blank avatar", async () => {
   await expect(run("fresh", "--image", "/missing")).rejects.toThrow("Pillow");
   expect(existsSync(join(home, "avatars"))).toBe(false);
