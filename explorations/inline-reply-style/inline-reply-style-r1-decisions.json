@@ -1,0 +1,84 @@
+{
+  "schema": "decision-board/v1",
+  "project": "agent-office",
+  "round": "inline-reply-style-r1",
+  "source_commit": "e745840",
+  "exported_at": "2026-12-18T16:58:40.959Z",
+  "legend": {
+    "A": "Direction A — Editorial Broadsheet (Ink & Rule)",
+    "B": "Direction B — Precision Instrument (Grid & Spec)",
+    "C": "Direction C — Nordic Studio (Tonal & Calm)",
+    "D": "Direction D — Carbon Dispatch (Stark & Punchy)"
+  },
+  "summary_counts": {
+    "A": 1,
+    "B": 3,
+    "C": 0,
+    "D": 1,
+    "blend": 0,
+    "none": 0,
+    "undecided": 0
+  },
+  "items": [
+    {
+      "id": "overall-direction",
+      "title": "1. Overall Visual Direction",
+      "choice": "B",
+      "choice_label": "B · Instrument",
+      "note": "This is the right approach."
+    },
+    {
+      "id": "color-palette",
+      "title": "2. Color Palette (Dark + Light)",
+      "choice": "B",
+      "choice_label": "B · Graphite & Orange",
+      "note": "",
+      "tokens": {
+        "name": "Graphite & Signal Orange",
+        "dark": {
+          "bg": "#141618",
+          "surface": "#1a1d20",
+          "fg": "#f1f3f5",
+          "accent": "#f5821f",
+          "ok": "#2ec4b6"
+        },
+        "light": {
+          "bg": "#f1f2f4",
+          "surface": "#ffffff",
+          "fg": "#121417",
+          "accent": "#d96300",
+          "ok": "#0e8a7d"
+        }
+      }
+    },
+    {
+      "id": "surface-framing",
+      "title": "3. Framing & Container Style",
+      "choice": "B",
+      "choice_label": "B · Locked spec grid",
+      "note": ""
+    },
+    {
+      "id": "mode-switcher",
+      "title": "4. Plain / Technical Switcher",
+      "choice": "D",
+      "choice_label": "D · Inverted dispatch bar",
+      "note": ""
+    },
+    {
+      "id": "theme-integration",
+      "title": "5. Signature Palette vs. T3 Theme Blending",
+      "choice": "A",
+      "choice_label": "Own full palette",
+      "note": ""
+    }
+  ],
+  "overall": {
+    "notes": "More important than style is readability, so we need to make sure the fonts render properly.  \n\nSometimes the agents will mix markdown in their responses inside of that HTML.  That means things like links won't be rendered properly... I think.  Like when agents type `ls -la` or something it won't show up as code.  It shows up exactly like that.",
+    "last_previewed": {
+      "direction": "B",
+      "theme": "light",
+      "mode": "plain"
+    }
+  }
+}
