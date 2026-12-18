@@ -30,7 +30,8 @@ Reasons, all chosen by Frank on 2026-11-15 unless dated otherwise:
 - Hard reasoning gets each provider's strongest model. Astra and Fable are expensive, so start one only when a cheaper reader has failed or the problem is plainly hard, and say in your work note why you did (Frank, 2026-12-11).
 - For Claude, design gets `claude-fable-5-2`, which Frank chose for sure but which is expensive. Use it where design matters, not for every small tweak. A well-specced coding task gets Opus 5.5 or Sonnet 5.5 at a higher reasoning level (Frank, 2026-11-18).
 - The `gpt-6.2-sol` rows are a gut call from the first days. They need more evaluation. When one is tested, correct the row and say what you saw.
-- Gemini uses Neon for every job: `gemini-4-neon-medium` for reading, `gemini-4-neon-high` for review, well-specced coding and design (Frank, 2026-12-01). It replaced Hydrogen for reading and review. Design was `gemini-4-argon-high` until agy 1.5.20 stopped offering it; agy still lists Argon only as `gemini-pro-orchestrator-argon`, which is not a model to pick here.
+- Gemini uses Neon for every job in the table: `gemini-4-neon-medium` for reading, `gemini-4-neon-high` for review, well-specced coding, design and hard reasoning (Frank, 2026-12-01; hard reasoning added 2026-12-11). It replaced Hydrogen for reading and review. Design was `gemini-4-argon-high` until agy 1.5.20 stopped offering it; agy still lists Argon only as `gemini-pro-orchestrator-argon`, which is not a model to pick here.
+- Among Gemini's cheaper offerings, `gemini-helium-*` (`low`, `medium`, `high`, `xhigh` in `agy`; `gemini-helium` in T3 Code) supersedes `gemini-4-hydrogen-*` (Frank, 2026-12-18). Google's own team says Helium is better across the board while remaining cheap, so pick Helium rather than Hydrogen whenever a cheap Gemini model is wanted.
 - Screenshots count as reading. Any model in the table can see images, so a UI reader is a prose reader that is given images.
 - Using the app means driving a browser against a local server. In the review-loop sandbox only Claude can start one (see `../review-loop/readers.md`), so the other columns are empty for that job.
 
@@ -65,3 +66,4 @@ When the human says a model is poor, change the table the same way, even if no a
 |---|---|---|
 | `gemini-4-argon-*` for reading and review | Weaker than Hydrogen. No longer offered by agy 1.5.20 (2026-12-01) | 2026-11-15 |
 | `gpt-6.1-terra` | A poor model, in Frank's words "terrible". Reading now uses `gpt-6.2-sol` | 2026-12-01 |
+| `gemini-4-hydrogen-*` | Superseded by `gemini-helium-*`, which Google's team says is better across the board while remaining cheap. Table jobs currently use Neon | 2026-12-18 |
