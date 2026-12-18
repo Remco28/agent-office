@@ -26,8 +26,8 @@
     --inst-err: #c81e1e;
     --inst-code-bg: #e6e9ee;
     --inst-link: #0b5cab;
-    --inst-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --inst-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --inst-sans: var(--font-sans, system-ui, -apple-system, sans-serif);
+    --inst-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   }
   @media (prefers-color-scheme: dark) {
     :root {

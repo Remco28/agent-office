@@ -28,7 +28,7 @@ Start from [`template.html`](template.html) in this folder and keep its visual i
   - *Dark:* ground `#141618`, surface `#1a1d20`, text `#f1f3f5`, muted `#9aa2ad`, seams `#2d3238`, Signal Orange `#f5821f`, Industrial Teal `#2ec4b6`, inverted top dispatch bar `#eceff2` with `#121417` ink.
   - *Light:* ground `#f1f2f4`, surface `#ffffff`, text `#121417`, muted `#525a66`, seams `#c7ccd4`, Signal Orange `#d96300`, Industrial Teal `#0e8a7d`, inverted top dispatch bar `#14171a` with `#f3f5f7` ink.
 - **Mode switcher — Inverted dispatch bar:** Solid high-contrast top header bar with `Plain` / `Technical` buttons where the active mode gets a solid Signal Orange `#f5821f` block with `#111315` ink (plus `1` / `2` keyboard shortcuts).
-- **Readability first:** Use crisp native system sans (`14px`, `1.56` line-height, `tabular-nums`) and system monospace (`12.5px` for inline code with a subtle surface + hairline border). Section headings use sentence case with a small `6px` Signal Orange square mark.
+- **Readability first (inherit T3 Code's fonts):** Always inherit the host client's typography via `var(--font-sans, system-ui, -apple-system, sans-serif)` and `var(--font-mono, ui-monospace, monospace)` — never override them with hardcoded OS font stacks. Keep body copy at `14px` with `1.56` line-height and `tabular-nums`, inline code at `12.5px` with a subtle surface + hairline border, and sentence-case section headings with a small `6px` Signal Orange square mark.
 
 ## Writing `Plain` (the default view)
 
