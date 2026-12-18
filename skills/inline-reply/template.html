@@ -342,11 +342,11 @@
   <div class="dispatch-bar">
     <div class="status-group">
       <span class="status-text"><span class="status-sq"></span>Status summary</span>
-      <span class="meta-chip" data-plain="project-name" data-tech="project-name · branch commit · Office #id">project-name</span>
+      <span class="meta-chip" data-plain="project-name" data-full="project-name · branch commit">project-name</span>
     </div>
     <div class="mode-switch" role="tablist" aria-label="Detail level">
       <button type="button" class="mode-btn" id="tab-plain" role="tab" aria-selected="true" aria-controls="panel-plain" data-mode="plain">Plain</button>
-      <button type="button" class="mode-btn" id="tab-tech" role="tab" aria-selected="false" aria-controls="panel-tech" data-mode="tech">Technical</button>
+      <button type="button" class="mode-btn" id="tab-full" role="tab" aria-selected="false" aria-controls="panel-full" data-mode="full">Full</button>
     </div>
   </div>
 
@@ -360,21 +360,21 @@
       </defs>
       <rect class="svg-box-ok" x="2" y="4" width="196" height="46" rx="2" />
       <rect x="2" y="4" width="5" height="46" fill="var(--inst-ok)" />
-      <text class="svg-title" x="18" y="24" data-plain="Step One" data-tech="POST /api/action">Step One</text>
-      <text class="svg-sub-ok" x="18" y="40" data-plain="Done" data-tech="OK · validated">Done</text>
+      <text class="svg-title" x="18" y="24" data-plain="Step One" data-full="Step One (module)">Step One</text>
+      <text class="svg-sub-ok" x="18" y="40" data-plain="Done" data-full="Done · verified">Done</text>
 
       <line class="svg-arrow" x1="202" y1="27" x2="226" y2="27" marker-end="url(#arr)" />
 
       <rect class="svg-box-ok" x="232" y="4" width="196" height="46" rx="2" />
       <rect x="232" y="4" width="5" height="46" fill="var(--inst-ok)" />
-      <text class="svg-title" x="248" y="24" data-plain="Step Two" data-tech="verifyState()">Step Two</text>
-      <text class="svg-sub-ok" x="248" y="40" data-plain="Done" data-tech="OK · guarded">Done</text>
+      <text class="svg-title" x="248" y="24" data-plain="Step Two" data-full="Step Two (guard)">Step Two</text>
+      <text class="svg-sub-ok" x="248" y="40" data-plain="Done" data-full="Done · tested">Done</text>
 
       <line class="svg-arrow" x1="432" y1="27" x2="456" y2="27" marker-end="url(#arr)" />
 
       <rect class="svg-box-accent" x="462" y="4" width="196" height="46" rx="2" stroke-dasharray="4 3" />
-      <text class="svg-title" x="476" y="24" data-plain="Next Step" data-tech="Milestone C">Next Step</text>
-      <text class="svg-sub-accent" x="476" y="40" data-plain="Up next" data-tech="NEXT · queued">Up next</text>
+      <text class="svg-title" x="476" y="24" data-plain="Next Step" data-full="Milestone C">Next Step</text>
+      <text class="svg-sub-accent" x="476" y="40" data-plain="Up next" data-full="Up next">Up next</text>
     </svg>
   </div>
 
@@ -399,18 +399,17 @@
     </div>
   </section>
 
-  <!-- TECHNICAL MODE -->
-  <section id="panel-tech" role="tabpanel" aria-labelledby="tab-tech" hidden>
+  <!-- FULL MODE (Your normal, balanced reply — never artificially extra-technical) -->
+  <section id="panel-full" role="tabpanel" aria-labelledby="tab-full" hidden>
     <div class="band band-surface">
-      <p class="headline">One-line technical summary with exact commit, files, or endpoint.</p>
+      <p class="headline">Your normal one-line summary with only the files or commit you'd naturally mention.</p>
     </div>
     <div class="band">
       <h3 class="cell-head">
-        <span class="cell-head-title">Implementation</span>
-        <span class="cell-tag">P0</span>
+        <span class="cell-head-title">What Changed</span>
       </h3>
       <ul class="bullets">
-        <li><strong>Exact symbol:</strong> Full technical detail with <code>identifiers</code>, edge cases, and schemas.</li>
+        <li><strong>Area One:</strong> Your normal explanation with only the <code>files</code> or behavior worth mentioning — don't inflate with extra jargon.</li>
       </ul>
       <div class="files-row">
         <span class="file-item">src/example.ts</span>
@@ -425,7 +424,7 @@
   <!-- Shared Next Step band -->
   <div class="next-band">
     <span class="next-label">Next step</span>
-    <p class="next-text" data-plain="Plain-English question or next option?" data-tech="Technical question or next milestone?">Plain-English question or next option?</p>
+    <p class="next-text" data-plain="Plain-English question or next option?" data-full="Normal follow-up question or next option?">Plain-English question or next option?</p>
   </div>
 </div>
 
@@ -435,9 +434,9 @@
     const tabs = Array.from(document.querySelectorAll('.mode-btn'));
     const panels = {
       plain: document.getElementById('panel-plain'),
-      tech: document.getElementById('panel-tech')
+      full: document.getElementById('panel-full')
     };
-    const adaptive = Array.from(document.querySelectorAll('[data-plain][data-tech]'));
+    const adaptive = Array.from(document.querySelectorAll('[data-plain][data-full]'));
 
     /* Defensive safety net: upgrade stray Markdown syntax in text nodes to real HTML. */
     function upgradeStrayMarkdown(root) {
@@ -499,7 +498,7 @@
     function setMode(mode) {
       tabs.forEach(btn => btn.setAttribute('aria-selected', btn.dataset.mode === mode ? 'true' : 'false'));
       panels.plain.hidden = mode !== 'plain';
-      panels.tech.hidden = mode !== 'tech';
+      panels.full.hidden = mode !== 'full';
       adaptive.forEach(el => {
         el.textContent = el.dataset[mode];
       });
@@ -510,7 +509,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
       if (e.key === '1') setMode('plain');
-      if (e.key === '2') setMode('tech');
+      if (e.key === '2') setMode('full');
     });
 
     upgradeStrayMarkdown(sheet);
